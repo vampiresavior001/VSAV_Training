@@ -176,15 +176,23 @@ function M._trace() return trace end
 -- draw, since gd comes from inputHistory.lua's require and this file may load
 -- first. A missing file costs the orange and nothing else.
 local warn_img = nil
+-- No garbage collection while gd runs: gd.dll's own copy of Lua would collect
+-- FBNeo's objects and free FBNeo's static data (vsav_training_master_script.lua,
+-- NO GARBAGE COLLECTION WHILE THE MODULES LOAD).
 local function load_warn_images()
 	warn_img = {}
 	if gd == nil then return end
-	for _, d in ipairs({ 2, 4, 6, 8 }) do
-		local im = gd.createFromPng("images/" .. d .. "_dir_warn.png")
-		if im ~= nil then warn_img[d] = im:gdStr() end
-	end
-	local im = gd.createFromPng("images/no_button_warn.png")
-	if im ~= nil then warn_img.no_button = im:gdStr() end
+	collectgarbage("stop")
+	local ok, err = pcall(function()
+		for _, d in ipairs({ 2, 4, 6, 8 }) do
+			local im = gd.createFromPng("images/" .. d .. "_dir_warn.png")
+			if im ~= nil then warn_img[d] = im:gdStr() end
+		end
+		local im = gd.createFromPng("images/no_button_warn.png")
+		if im ~= nil then warn_img.no_button = im:gdStr() end
+	end)
+	collectgarbage("restart")
+	if not ok then error(err, 0) end
 end
 
 local BUTTONS = { 0x0100, 0x0200, 0x0400, 0x1000, 0x2000, 0x4000 }

@@ -176,7 +176,29 @@ end
 -- The attacker and every hostile object showing an attack cel (the objects
 -- hostile_object_active counts). One side needing low and another high cannot
 -- both be met, so that - like nothing at all - leaves it to the Pose.
+--
+-- BISHAMON'S ENMA SEKI IS GUARDED LOW FROM ITS START (user, 2026-11-29: All
+-- Guard stood under it and was hit, at spacings that are not unblockable).
+-- Its box is on a stone, an object of its own, and a standing guard fails on
+-- it ($17 = 00, box 0A). At close range the stone shows up one Tick before it
+-- attacks and hits on the Tick it starts attacking (+17 from the move's start;
+-- reversal_logs_archive/v11.7.34_3, 5 of 5 hit). Reading its box then was
+-- tried and was too late: the crouch has to be in by the Tick before the hit,
+-- and was in 5 times of 18 (v11.7.34_4) - those 5 guarded, so a crouching
+-- guard does block it. Nothing shows earlier but the move itself, so its
+-- height is taken from the move, as a player knows it: Bishamon ($382 = 0x08)
+-- in Enma Seki ($06 = 0x12 with $106 = 0x0E, all 24 uses of v11.7.34_4). From
+-- afar the stone travels and its own box was in time anyway (6 of 6). In
+-- play with this (v11.7.34_5): 7 of 7 close and 19 of 19 farther guarded; the
+-- 2 hits, at spacings 128 and 142 with no guard started, the user counts as
+-- the unblockable Enma Seki.
+local BISHAMON, ENMA_SEKI_06, ENMA_SEKI_106 = 0x08, 0x12, 0x0E
 local function guard_height(me, foe)
+    if memory.readbyte(foe + 0x382) == BISHAMON
+       and memory.readbyte(foe + 0x06) == ENMA_SEKI_06
+       and memory.readbyte(foe + 0x106) == ENMA_SEKI_106 then
+        return "low"
+    end
     local low, high = false, false
     local function take(h)
         if h == "low" then low = true elseif h == "high" then high = true end
@@ -207,6 +229,40 @@ end
 prox_why   = nil
 prox_obj_n = 0     -- hostile objects showing an attack cel
 prox_dx    = 0
+-- The height All Guard chose this frame ("low" / "high" / "mid" for neither,
+-- nil when it did not get that far). Diagnostic only (ENMA SEKI, below).
+prox_need  = nil
+
+-- ENMA SEKI (user, 2026-11-29: All Guard is hit by Bishamon's Enma Seki
+-- standing, not only at unblockable spacings). In the v11.7.34 logs the dummy
+-- stood (lever 01) from the move's start and was hit at +17 Ticks at spacings
+-- 54-125, and crouched (05) and blocked at 207 and 331. Its box is on another
+-- object, not on Bishamon. Unknown: on which Tick that object appears and
+-- shows its box at close range - with the hit, or before it. So each event
+-- also says which of the attacker's objects are alive and what their cels
+-- say: "slot:$17 of the cel:box index:height" (height as guard_height reads
+-- it, "-" when the cel has no box yet).
+--
+-- Only pointers into the program ROM (below 0x400000), where cels and box
+-- tables are, are followed: a slot that is not set up can hold anything.
+local function ag_rom(p) return p ~= nil and p >= 0x1000 and p < 0x400000 end
+local function ag_objects(me)
+    local mine = memory.readbyte(me + 0x70)
+    local out = {}
+    for i = 0, OBJ_COUNT - 1 do
+        local o = OBJ_BASE + i * OBJ_STRIDE
+        if memory.readbyte(o) == 1 and memory.readbyte(o + 0x70) ~= mine then
+            local c = cel_ptr(o)
+            if not ag_rom(c) or not ag_rom(memory.readdword(o + 0x8C)) then c = nil end
+            local s = string.format("%d:%s", i, c and string.format("%02X:%02X",
+                memory.readbyte(c + 0x17), memory.readbyte(c + 0x0A)) or "-")
+            s = s .. ":" .. tostring(c and attack_height(o) or "-")
+            if memory.readbyte(o + 0x01) == 0 or memory.readbyte(o + 0xA2) ~= 0 then s = s .. ":idle" end
+            out[#out + 1] = s
+        end
+    end
+    return table.concat(out, " ")
+end
 
 -- A LOG OF ITS OWN.
 --
@@ -223,12 +279,23 @@ local ag_dirty    = false
 local function ag_record(why, held, extra)
     if debugKnockdownModule == nil or debugKnockdownModule.enabled == nil then return end
     if not debugKnockdownModule.enabled() then return end
-    local _k = tostring(why) .. "/" .. tostring(held)
+    -- In a match only: before it the slots are not set up.
+    if globals.match_running ~= nil and not globals.match_running() then return end
+    local me   = globals.controlling_p1 and 0xFF8800 or 0xFF8400
+    local foe  = globals.controlling_p1 and 0xFF8400 or 0xFF8800
+    local objs = ag_objects(me)
+    local _k = tostring(why) .. "/" .. tostring(held) .. "/" .. tostring(prox_need) .. "/" .. objs
     if _k == ag_last then return end
     ag_last = _k
-    if #ag_events >= 400 then table.remove(ag_events, 1) end
+    if #ag_events >= 1500 then table.remove(ag_events, 1) end
     table.insert(ag_events, {
         f    = globals.current_frame,
+        tick = memory.readbyte(0xFF8081),          -- the game's tick counter, wraps at 256
+        need = prox_need,
+        foeh = ag_rom(cel_ptr(foe)) and ag_rom(memory.readdword(foe + 0x8C)) and attack_height(foe) or nil,
+        objs = objs,
+        mest = memory.readdword(me + 0x04),        -- the dummy's $04-$07
+        meblk = memory.readbyte(me + 0x158),
         why  = why,
         held = held and 1 or 0,      -- was BACK actually pressed this frame
         dx   = prox_dx,
@@ -369,6 +436,7 @@ function dummy_guard(cur_keys,player_objects)
     local gh_allow = guard_hits_allow()
     prox_dx = math.abs(p1_x_pos - p2_x_pos)
     local prox = proximity_guard(me, foe)
+    prox_need = nil
     local close_enough
     if prox == nil then
         -- Nothing readable this frame: the old behaviour, unchanged, including
@@ -445,6 +513,7 @@ function dummy_guard(cur_keys,player_objects)
         if globals.options.guard >= 0x04 then
             local down_btn = globals.controlling_p1 and "P2 Down" or "P1 Down"
             local need = guard_height(me, foe)
+            prox_need = need or "mid"
             if need == "low" then
                 cur_keys[down_btn] = true
             elseif need == "high" then
@@ -504,7 +573,8 @@ autoguardModule = {
     -- For analysis/test_guard_hits.lua.
     ["_gh_update"] = function(me, foe) guard_hits_update(me, foe) end,
     ["_gh_allow"] = function() return guard_hits_allow() end,
-    ["p1_guard_while_recording"] = p1_guard_while_recording,
+    -- For analysis/test_guard_height_objects.lua.
+    ["_guard_height"] = function(me, foe) return guard_height(me, foe) end,    ["p1_guard_while_recording"] = p1_guard_while_recording,
     ["after_load"] = function() p1_guard_saved = nil end,
     ["registerBefore"] = function(cur_keys, player_objects)
         if globals.options.guard == 0x3 then

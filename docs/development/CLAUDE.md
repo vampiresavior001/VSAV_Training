@@ -42,6 +42,7 @@ Lua の io.open の相対パスはその .lua 自身のフォルダ。require �
 registerexec / registerwrite のコールバックの中から io.open は書けない。数えてフレーム側で出す
 Lua 5.1 の io.open は UTF-8 パスを開けない (ANSI API)。日本語パスは PowerShell 側でコピーさせる
 gui.text は ASCII のみ。日本語は空白になる (2026-09-16 実測)。出すなら PNG にして gui.image
+gd (createFromPng / gdStr など) を呼ぶ間は collectgarbage("stop")。gd.dll は別の Lua (lua51.dll) を持ち、その GC が FBNeo の静的データを free して起動直後に 0xC0000374 で落ちる (2026-11-29、page heap で特定)。読み込み時ならモジュールの require 群の中に置く (master が止めている)
 ```
 
 ## ゲーム側の規約(破ると技が出ない)

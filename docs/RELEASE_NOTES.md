@@ -18,6 +18,41 @@ See each release for details. Features are listed by their current menu names.
 
 ---
 
+## v11.7.35
+
+The dummy's `All Guard` no longer blocks Bishamon's Enma Seki standing and
+gets hit. FBNeo no longer sometimes closes right after start-up.
+
+### Fix: All Guard blocked Enma Seki standing
+
+- Bishamon's Enma Seki hit the dummy even at spacings where it is not
+  unblockable (at close range it stood from the move's start)
+- Enma Seki's hit box is on a stone, not on Bishamon. The stone shows up one
+  Tick before it attacks and, at close range, hits on the Tick it starts
+  attacking. Crouching after seeing the stone was almost never in time
+- The dummy now crouches from the start of Enma Seki
+- Checked in play (against Morrigan: 7 of 7 at close range and 19 of 19
+  farther were blocked)
+
+### Fix: FBNeo sometimes closed right after start-up
+
+- Right after loading the script, FBNeo sometimes closed without an error
+  message (exception code `0xc0000374` in the Windows log)
+- `gd.dll`, which loads the images, uses a second copy of Lua besides the one
+  built into FBNeo. When a memory clean-up ran in that copy in the middle of
+  loading an image, it damaged FBNeo's own memory. Whether it happened
+  depended on memory use, so a small change to the script could make it come
+  or go
+- The clean-up is now paused while images load
+- Checked by repeated starts (9 of 9 started with a version that crashed
+  before)
+
+### Manual
+
+- Section 4.1: `All Guard` crouches from the start of Enma Seki
+
+---
+
 ## v11.7.34
 
 Meaty Timing now shows how many Ticks after the opponent's reversal Tick your

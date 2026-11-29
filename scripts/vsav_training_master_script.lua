@@ -25,6 +25,20 @@ function deepcopy(orig)
     return copy
 end
 copytable = deepcopy
+-- NO GARBAGE COLLECTION WHILE THE MODULES LOAD (2026-11-29; FBNeo crashing at
+-- start-up with 0xC0000374, memory notes "FBNeo はメモリ配置しだいで起動直後に落ちる").
+-- gd.dll is linked against lua51.dll, a second copy of Lua, while FBNeo runs
+-- its own built in. Under page heap the stop came inside gd's lua_pushlstring
+-- (an image's :gdStr()): lua51.dll's luaC_step -> luaH_free freed a table part
+-- at 0x00EF8ED8, read-only data inside fcadefbneo.exe - FBNeo's own empty-table
+-- node, which lua51.dll does not know as its own and so takes for a heap block.
+-- Whether a collection step falls inside a gd call depends on how much was
+-- allocated before it, so any edit anywhere could bring it on or make it go.
+-- With collection stopped, lua51.dll never starts one: the modules that load
+-- images with gd (inputHistory, framemeter, vsavscriptv2, hud and its
+-- tech-hit-inputs) all load below. commandTrainer.lua does the same around
+-- the images it loads on its first draw.
+collectgarbage("stop")
 dofile("macro-options.lua", "r") --load the globals
 dofile("macro-modules.lua", "r")
 
@@ -129,6 +143,8 @@ local rawStateServiceModule = require "./scripts/rawStateService"
 -- this module has business logic for processing raw state data
 -- + converting it into global tables for use by GUI components
 local playerStateServiceModule = require "./scripts/playerStateService"
+-- Every module that loads images with gd has loaded (NO GARBAGE COLLECTION, above).
+collectgarbage("restart")
 
 if show_controls_message == true then
 	-- Lua Hotkey 1, not Start: the Start toggle in controller.lua is commented
