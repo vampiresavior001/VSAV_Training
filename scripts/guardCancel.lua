@@ -1772,7 +1772,22 @@ local KNOCKDOWN_54 = { [0x05] = true, [0x49] = true }
 local AIR_54       = { [0x04] = true }
 local HITSTUN_54   = { [0x40] = true }
 
+-- VICTOR'S ELECTRIC NORMALS ARE AN AIR RECOVERY, NOT A KNOCKDOWN (2026-12-04).
+--
+-- The electric hit reads $54 = 7 in the impact freeze ($07 = 6, $140 = 4) and
+-- 5 from the moment the stun proper starts, with $117 = 0 - so the table above
+-- called it a knockdown and the arm never ran. It lands on its feet: over
+-- every archived batch, 40 hits read 7 at impact, all Victor's, none reached
+-- $140 = 0x0A, and the 39 complete ones were free exactly 37 ticks after the
+-- first $06 = 2 tick. Without the arm only the reactive path was left, which
+-- comes out 2-4 ticks after free. hs_elec is set per tick in the tick hook.
+ELEC_IMPACT_54 = 0x07
+ELEC_AIR_LEAD = 37
+hs_elec = false
+hs_elec_b2_lg = nil
+
 local function hit_ends_in_knockdown()
+	if hs_elec then return false end
 	return KNOCKDOWN_54[memory.readbyte(0xFF8854)] == true
 end
 
@@ -4859,6 +4874,18 @@ memory.registerexec(0x02211A, function()
 	end
 	hit_prev06 = (_st1now == 0) and nil or _st2now
 
+	-- VICTOR'S ELECTRIC HIT, READ AT IMPACT (2026-12-04). See ELEC_IMPACT_54.
+	-- $54 reads 7 only during the impact freeze and is 5 by the time the
+	-- arm looks, so it is caught here, per tick, and kept for the stun.
+	if _st1now ~= 2 then
+		hs_elec = false; hs_elec_b2_lg = nil
+	elseif _st2now == 0x00 then
+		hs_elec = (memory.readbyte(0xFF8854) == ELEC_IMPACT_54)
+		hs_elec_b2_lg = nil
+	elseif hs_elec and _st2now == 0x02 and hs_elec_b2_lg == nil then
+		hs_elec_b2_lg = memory.readbyte(0xFF8081)
+	end
+
 	local _lg = memory.readbyte(0xFF8081)
 
 	-- THE THROW ESCAPE ARMS HERE, NOT ON THE FRAME CLOCK (v300).
@@ -7579,6 +7606,18 @@ local function service_held_reversal()
 		if _stale ~= nil and _stale.hold_last and not _stale.released then
 			hs_request_flush(_stale)
 			_d.pending_input_sequence = nil
+			-- THE DROPPED MOTION NO LONGER COVERS THIS STUN (2026-12-04).
+			--
+			-- prebuffer_used was set when it armed and is only cleared once
+			-- the dummy is idle, which a combo never reaches. So when the
+			-- new hit cannot arm a motion of its own, the reactive path at
+			-- the reversal window still thought one was out and queued
+			-- nothing. Measured: Victor's electric HP ends in an air recovery
+			-- ($54 7 -> 5, $140 = 4), which hit_ends_in_knockdown() keeps
+			-- out of the hit-stun arm. On its own it came out from the
+			-- reactive path (s02, s07); ending a combo, the earlier hits had
+			-- armed and been flushed here, and nothing came out (s05, s08).
+			prebuffer_used = false
 		end
 	end
 
@@ -7629,6 +7668,13 @@ local function service_held_reversal()
 			-- measured lead (109/109 within a tick), so adding to it moves the
 			-- forward to free-5, out of the band. See HS_LEAD_BY_59.
 			_lead = air_lead_now()
+			-- The electric air has its own clock: 37 ticks from the first
+			-- $06 = 2 tick, which the tick hook stamped (see ELEC_IMPACT_54).
+			if hs_elec and hs_elec_b2_lg ~= nil then
+				_lead = ELEC_AIR_LEAD
+				        - ((memory.readbyte(0xFF8081) - hs_elec_b2_lg) % 256)
+				if _lead < 1 then _lead = 1 end
+			end
 		end
 		if _lead ~= nil then
 			hs_countdown = hs_clamp_delivery(hs_countdown_for(_lead)); hs_arm_lg = memory.readbyte(0xFF8081)

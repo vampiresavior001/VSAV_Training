@@ -18,6 +18,31 @@ See each release for details. Features are listed by their current menu names.
 
 ---
 
+## v11.7.36
+
+After Victor's electric heavy punch, the dummy's reversal no longer fails to
+come out or comes out late.
+
+### Fix: no reversal, or a late one, after Victor's electric heavy punch
+
+- Ending a combo with an electric heavy punch (5HP, close 5HP, 2HP) left the
+  dummy standing with no reversal. On a single hit it came out, but 2 to 4
+  Ticks after the dummy could act, so it was not a reversal
+- The electric heavy punch puts the dummy in an air reaction that ends on its
+  feet. It was treated like a knockdown, so the input was not set up ahead of
+  the recovery. Ending a combo, the input set up on an earlier hit was thrown
+  away but still counted as set up, which also stopped the backup that enters
+  the input late
+- The electric air reaction is now set up for the landing, like other air
+  recoveries. When an earlier hit's input is thrown away, it no longer counts
+  as set up
+- Checked in play (single hits and combo enders: every case that could be
+  judged was a reversal. `Reversal - Specified`, `Reversal - Action Steps`,
+  `Reversal - Action Patterns` and `Reversal - Character Specific`, with
+  Morrigan, Bishamon, Sasquatch, Q-Bee and Demitri as the dummy)
+
+---
+
 ## v11.7.35
 
 The dummy's `All Guard` no longer blocks Bishamon's Enma Seki standing and
