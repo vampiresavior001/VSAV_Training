@@ -6,7 +6,7 @@ See what the Warlord sees, and practice what the Warlord practices.
 
 English | [日本語](README.ja.md)
 
-**Make expert-level execution your training partner.** This Vampire Savior training mode for Fightcade 2 / FBNeo makes the dummy reproduce your opponent's actions precisely, then shows your own inputs and timing on screen so you can see what to improve.
+**Train against expert-level execution.** This Vampire Savior training mode for Fightcade 2 / FBNeo makes the dummy reproduce your opponent's actions precisely, then shows your own inputs and timing on screen so you can see what to improve.
 
 This fork extends [VSAV_Training's fc2 branch](https://github.com/NBeing/VSAV_Training/tree/fc2). This README covers **v11.7.36**.
 
@@ -14,8 +14,8 @@ This fork extends [VSAV_Training's fc2 branch](https://github.com/NBeing/VSAV_Tr
 
 ## What this training mode does
 
-- **Reproduce the earliest possible actions, even at Turbo 3.** The dummy's inputs are controlled on internal frames ([Ticks](#why-ticks)). Make it perform reversals on wake-up, after blocking and after landing, attack out of the earliest possible dash, or challenge your pressure with a light attack or throw, exactly when you want.
-- **See whether your PB fit six presses inside the window.** The display shows where and how many times you pressed within the 14-Tick window, flags simultaneous presses and presses after the window, and tracks your success rate ([PB practice](docs/PLAYER_MANUAL.en.md#08-pb)).
+- **Make the dummy act on the earliest possible Tick, even at Turbo 3.** The dummy's inputs are controlled on internal frames ([Ticks](#why-ticks)). Make it perform reversals on wake-up, after blocking and after landing, attack on the earliest possible Tick after a dash, or challenge your pressure with a light attack or throw, exactly when you want.
+- **See whether you fit six inputs into the PB window.** The display shows where and how many times you pressed within the 14-Tick window, flags simultaneous presses and presses after the window, and tracks your success rate ([PB practice](docs/PLAYER_MANUAL.en.md#08-pb)).
 - **See which GC input broke off, and where.** The tool follows the directions and buttons the game accepted and the intervals between them, and shows where an attempt failed. It also tracks your success rate on each side ([GC practice](docs/PLAYER_MANUAL.en.md#09-gc)).
 
 Randomness affects PB activation and GC input windows, so one successful attempt does not mean your inputs are consistent. This tool shows what to improve even when you succeed.
