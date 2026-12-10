@@ -20,7 +20,7 @@ See each release for details. Features are listed by their current menu names.
 
 ## v11.7.36
 
-**Affected:** players practicing reversals in the Victor matchup (after a combo ending in an electric heavy punch)  
+**Affected:** players practicing reversals in the Victor matchup (after his electric heavy punch, on a single hit or a combo ender)  
 **Settings change:** none
 
 The dummy now performs the reversal on time after Victor's electric heavy
@@ -111,7 +111,8 @@ moved to the Analysis tab.
 
 - When the dummy lay facing away from you, `Towards` rolled away from you and
   `Away` rolled towards you
-- The game decides the roll's direction by the dummy's own facing. The input direction is now reversed when the dummy is facing away
+- The game decides the roll's direction by the dummy's own facing. The
+  direction value the tool writes is now reversed when the dummy is facing away
 - Verified in-game (9 of 9 with `Towards` and 9 of 9 with `Away` went the
   intended way, including knockdowns facing away)
 
@@ -185,9 +186,8 @@ guard cancel did not come out.
   with `Three Punch` (ES)
 - Turn 1's delay counts from the Tick the cannon came out; each later turn's
   from the Tick the previous turn came out
-- Directional inputs are sent only while Beast Cannon is active: not during
-other moves, and
-  not after the cannon has ended
+- Turn inputs are sent only while a Beast Cannon is active: not during other
+  moves, and not after the cannon has ended
 - LP is pressed afresh on a Tick the game takes it; LP held down did not turn
   the cannon
 - Verified in-game (the normal cannon and the ES cannon)
@@ -361,7 +361,7 @@ saved during recording playback and partway through Action Steps.
   appear there too. Set it to `no` once you no longer need them
 - The notice that menu pausing was turned off (the game could not be stopped)
   appears there too, once the menu closes
-- Checked on screen in play
+- Verified on screen in-game
 
 ### Manual
 
@@ -1265,10 +1265,10 @@ after is easier to find.
   is left out of its numbers and run counts. Demitri's close LP, blocked, reads
   Startup 4 / Total 13 / Recovery 7 with `Show P1 Inputs` on or off, and the
   defender's yellow run now matches Tick Data's Hitstun (13 for that LP, 14 for
-  a LK that hits). Checked in the game
+  a LK that hits). Verified in-game
 - **Magenta bar along the top: reversal-only tick.** The first Tick a character can
   act after a wake-up, block stun, hit stun or an air recovery, when only blocking
-  and special moves are available. Both P1 and P2. Checked in the game: a special
+  and special moves are available. Both P1 and P2. Verified in-game: a special
   comes out from the marked Tick, a dash from the next. Q-Bee's wake-up has none
 - `Log Hitstop Frames` is gone. Hitstop Ticks and the PB window are shown while
   `Show P1 Inputs` is on: inputs are accepted during hitstop, and this is for
@@ -2110,7 +2110,7 @@ An attack after a jump was `Auto (Not Measured)`, and a low jump attack meant
 typing the Ticks in by hand. The "before attack" column of the published jump
 table now gives a value for **every character**, shown as a number such as
 `Auto (4)`. It is the table value minus one, because the jump input is held
-for two ticks. Checked on hardware: Aulbath's and Jedah's forward jumps.
+for two ticks. Verified in-game: Aulbath's and Jedah's forward jumps.
 
 ### Action Steps: in the air, `Auto (After)` lets the game decide
 
