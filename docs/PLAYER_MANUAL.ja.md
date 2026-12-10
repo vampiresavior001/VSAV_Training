@@ -37,7 +37,7 @@
 | GC練習 | 入力ビューアにGC受付を表示 | ゲームが受け付けたコマンド、入力間隔、失効、ガード持続中の接触まで追跡 |
 | 空中ガードの分析 | Frame Trap／Jump Inなどの表示を搭載 | 専用のAir Guard Gapsで、空中チェーンの隙間、実際の割り込み、ガードのタイミング、着地有利不利を表示 |
 
-元にもある機能の存在そのものではなく、**相手の行動を再現する精度と、自分の対処を振り返る情報の詳しさ**が比較上の特徴です。使用条件は`Runahead = Disabled`です。Afterは先行入力を行わず、Landingの先行入力にも条件があるため、すべての設定・場面で無条件に最速になるという意味ではありません。詳細は[導入](#02-install)と[Action Steps](#06-steps)を参照してください。
+フォーク元にもある機能の存在そのものではなく、**相手の行動を再現する精度と、自分の対処を振り返る情報の詳しさ**が比較上の特徴です。使用条件は`Runahead = Disabled`です。Afterは先行入力を行わず、Landingの先行入力にも条件があるため、すべての設定・場面で無条件に最速になるという意味ではありません。詳細は[導入](#02-install)と[Action Steps](#06-steps)を参照してください。
 
 </details>
 
@@ -572,7 +572,7 @@ GCも同じ反復で練習できます。一回の試行ではAGかGCのどち�
 - **記録を再生する：** `Reversal / Counter Attack - Recording`（[5章](#05-recording)）
 - **一連の動きを組む：** `Reversal - Action Steps`、`Reversal - Action Patterns`（[6章](#06-steps)、[7章](#07-patterns)）
 
-**迷ったら、次の順に広げます。** まず `P1 Coin` で記録してすぐ再生し（[5.1](#quick-recording)）、Tick単位の正確さが必要になったらAction Steps、複数の攻めを混ぜたくなったらAction Patternsへ進みます。技を1つ出させるだけなら、Specifiedが手軽です。
+**迷ったら、次の順に広げます。** まず `P1 Coin` で記録してすぐ再生し（[5.1](#quick-recording)）、Tick単位の正確さが必要になったらAction Steps、複数の攻めを混ぜたくなったらAction Patternsへ進みます。単発の技を出させるだけなら、Specifiedが手軽です。
 
 行動を作っただけでは動かず、きっかけが来たときに始まります。Steps・Patternsを続けて繰り返すには `Loop Steps` を使います。記録だけは、きっかけを待たずに `Recording > Play Recording` ですぐ再生でき、`Looped Playback` で繰り返せます。
 

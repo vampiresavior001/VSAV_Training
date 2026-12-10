@@ -20,8 +20,8 @@ See each release for details. Features are listed by their current menu names.
 
 ## v11.7.36
 
-After Victor's electric heavy punch, the dummy's reversal no longer fails to
-come out or comes out late.
+The dummy now performs the reversal on time after Victor's electric heavy
+punch.
 
 ### Fix: no reversal, or a late one, after Victor's electric heavy punch
 
@@ -36,7 +36,7 @@ come out or comes out late.
 - The electric air reaction is now set up for the landing, like other air
   recoveries. When an earlier hit's input is thrown away, it no longer counts
   as set up
-- Checked in play (single hits and combo enders: every case that could be
+- Verified in-game (single hits and combo enders: every case that could be
   judged was a reversal. `Reversal - Specified`, `Reversal - Action Steps`,
   `Reversal - Action Patterns` and `Reversal - Character Specific`, with
   Morrigan, Bishamon, Sasquatch, Q-Bee and Demitri as the dummy)
@@ -45,8 +45,8 @@ come out or comes out late.
 
 ## v11.7.35
 
-The dummy's `All Guard` no longer blocks Bishamon's Enma Seki standing and
-gets hit. FBNeo no longer sometimes closes right after start-up.
+The dummy's `All Guard` no longer attempts to stand-block Bishamon's Enma
+Seki and get hit. FBNeo no longer sometimes closes right after start-up.
 
 ### Fix: All Guard blocked Enma Seki standing
 
@@ -56,7 +56,7 @@ gets hit. FBNeo no longer sometimes closes right after start-up.
   Tick before it attacks and, at close range, hits on the Tick it starts
   attacking. Crouching after seeing the stone was almost never in time
 - The dummy now crouches from the start of Enma Seki
-- Checked in play (against Morrigan: 7 of 7 at close range and 19 of 19
+- Verified in-game (against Morrigan: 7 of 7 at close range and 19 of 19
   farther were blocked)
 
 ### Fix: FBNeo sometimes closed right after start-up
@@ -68,7 +68,7 @@ gets hit. FBNeo no longer sometimes closes right after start-up.
   loading an image, it damaged FBNeo's own memory. Whether it happened
   depended on memory use, so a small change to the script could make it come
   or go
-- The clean-up is now paused while images load
+- Garbage collection is now paused while images are loading
 - Checked by repeated starts (9 of 9 started with a version that crashed
   before)
 
@@ -94,7 +94,7 @@ moved to the Analysis tab.
   `Wake-up  Landed Rev-3t  No Contact`
 - A jump attack that touched them is counted without the hitstop (the Tick
   you would land on against an invulnerable reversal)
-- You can block from the Tick you land. Checked in play: against Demitri's
+- You can block from the Tick you land. Verified in-game: against Demitri's
   heavy Demon Cradle (Startup 4), all 22 landings from `Landed Rev+0t` to
   `+3t` were blocked. As a guide, if N in `Landed Rev+N` is smaller than the
   Startup of their reversal, you block in time
@@ -105,9 +105,8 @@ moved to the Analysis tab.
 
 - When the dummy lay facing away from you, `Towards` rolled away from you and
   `Away` rolled towards you
-- The game decides the roll's direction by the dummy's own facing. The value
-  written is now reversed while the dummy faces away
-- Checked in play (9 of 9 with `Towards` and 9 of 9 with `Away` went the
+- The game decides the roll's direction by the dummy's own facing. The input direction is now reversed when the dummy is facing away
+- Verified in-game (9 of 9 with `Towards` and 9 of 9 with `Away` went the
   intended way, including knockdowns facing away)
 
 ### Fix: the move to the centre went off after playing a recording
@@ -119,7 +118,7 @@ moved to the Analysis tab.
   before each playback, was taken for a round starting and overwrote the
   centre position. The recording wizard's restore did the same
 - A move made by that step no longer changes the centre position
-- Checked in play
+- Verified in-game
 
 ### Changed: Show Jump In Trainer moved to the Analysis tab
 
@@ -151,11 +150,11 @@ throw.
   of that turn was taken by the game as a normal throw, not as the command's
   move
 - On that Tick, the special move's button alone now waits one or two Ticks and
-  is pressed after the turn. A dummy that lands in front waits for nothing, as
+  is pressed after the turn. No delay is added when the dummy lands in front, as
   before
 - With `Auto-Flip Inputs on Side Switch = no` the input keeps the jump's left
   and right, so the move does not come out here. Use `yes`
-- Checked in play (with `yes`, 14 of 14 jumps over the opponent gave Wild
+- Verified in-game (with `yes`, 14 of 14 jumps over the opponent gave Wild
   Circular)
 
 ### Manual
@@ -180,11 +179,12 @@ guard cancel did not come out.
   with `Three Punch` (ES)
 - Turn 1's delay counts from the Tick the cannon came out; each later turn's
   from the Tick the previous turn came out
-- Nothing goes in unless a Beast Cannon is out: not during other moves, and
+- Directional inputs are sent only while Beast Cannon is active: not during
+other moves, and
   not after the cannon has ended
 - LP is pressed afresh on a Tick the game takes it; LP held down did not turn
   the cannon
-- Checked in play (the normal cannon and the ES cannon)
+- Verified in-game (the normal cannon and the ES cannon)
 
 ### Fix: no guard cancel
 
@@ -193,7 +193,7 @@ guard cancel did not come out.
 - v11.7.32 re-aims the dummy's back every Tick (the fix for jump attacks that
   cross over), and that re-aim also turned the guard cancel's lever into back
 - The back is no longer re-aimed while the dummy is inputting a motion
-- Checked in play (the guard cancel comes out, and `All Guard` still blocks
+- Verified in-game (the guard cancel comes out, and `All Guard` still blocks
   jump attacks that cross over)
 
 ### Manual
@@ -217,7 +217,7 @@ Patterns fastest dash now comes out on a wake-up that turns the dummy round.
 - An input that starts while the dummy is still turning now locks the
   orientation once the turn is over. This applies to Action Steps, Action
   Patterns and `Reversal / Counter Attack - Specified`
-- Checked in play
+- Verified in-game
 
 ### Manual
 
@@ -241,7 +241,7 @@ attacks that cross over.
 - `First Guard Only`: blocks only the first attack, then takes the rest
 - They start over 12 Ticks after the dummy can act again (the dummy's own
   attacks do not count, and they wait while the attacker is still in an attack)
-- Checked in play
+- Verified in-game
 
 ### New: the blocking direction over a player's head
 
@@ -249,7 +249,7 @@ attacks that cross over.
   player who blocked, the lever direction they held. For P1 and P2 both
 - A new arrow stacks on top when the direction changes; each disappears after
   about two seconds. `Auto Guard` holds no lever and shows none
-- Checked in play
+- Verified in-game
 
 ### Fix: All Guard could miss a jump attack that crossed over
 
@@ -257,7 +257,7 @@ attacks that cross over.
   back it held became forward and it did not block
 - The dummy's back is now re-aimed every Tick by its facing. The same goes
   for `Stand Block`, `Push Block` and the two new values (with the dummy on P2)
-- Checked in play
+- Verified in-game
 
 ### Manual
 
@@ -282,7 +282,7 @@ or blocks.
 - It sends no input, so P1's inputs stay out of the recording. P1 stops
   guarding when the recording ends
 - The default is `Off`, as before
-- Checked in play
+- Verified in-game
 
 ### Fix: the dummy's counters mixed into your playback
 
@@ -291,7 +291,7 @@ or blocks.
 - During a playback you started, including the gaps between loops and any
   start wait, the dummy no longer performs its Guard Action. Stopping the
   playback brings it back. Guarding is unchanged
-- Checked in play
+- Verified in-game
 
 ### Change: a Recording counter starts over after a hit or block
 
@@ -301,7 +301,7 @@ or blocks.
 - The playback now stops when the dummy is hit or blocks, and the recording
   restarts from the beginning when that stun ends (the next trigger), as Action
   Steps do
-- Checked in play
+- Verified in-game
 
 ### Manual
 
@@ -325,7 +325,7 @@ saved during recording playback and partway through Action Steps.
   Recording` and the playback after a Coin recording. The dummy's Recording
   counters do not count
 - The default is `no`, as before
-- Checked in play
+- Verified in-game
 
 ### New: put each Coin recording straight into a slot
 
@@ -334,7 +334,7 @@ saved during recording playback and partway through Action Steps.
   Slot`. No `Copy to Slot` needed
 - That slot's recording is replaced without asking. The default is `Own Slot`
   (as before: the dedicated slot only)
-- Checked in play
+- Verified in-game
 
 ### Change: save a state during playback or Action Steps
 
@@ -344,7 +344,7 @@ saved during recording playback and partway through Action Steps.
   save now leaves whatever runs going
 - The game is saved as it stands: a dummy in the middle of a move is saved in
   that pose
-- Checked in play (during playback and during Action Steps)
+- Verified in-game (during playback and during Action Steps)
 
 ### Change: save and restore results in Recording GUI
 
@@ -379,7 +379,7 @@ rewritten more plainly.
 - A waiting counter is now kept. Neither the wait nor the chosen action
   changes, and it comes out on the same Tick as without the menu. Action Steps
   and Action Patterns that have started still end at the menu
-- Checked in play (the counter after a Random Start Wait)
+- Verified in-game (the counter after a Random Start Wait)
 
 ### Manual
 
@@ -400,7 +400,7 @@ hit that mashing shortens. `Grab Mashing` is renamed `Auto Mash`.
   count the game is using
 - It shows with `Auto Mash` off, with P2 in your hands, during playback and
   under the menu, where it does not count down
-- Checked in play
+- Verified in-game
 
 ### Change: Grab Mashing is Auto Mash, Show Mash Timer moves to Display
 
@@ -425,7 +425,7 @@ granted the push block, instead of moving down with the presses made after it.
   position cannot be confirmed, nothing is shown rather than a guess
 - Presses after the grant are still counted (the delayed-AG drill depends on
   six presses); PB Count, PB Stats, MultiPush and LateMash are unchanged
-- Checked in play: granted on the third press, pressed to six, `TECH HIT`
+- Verified in-game: granted on the third press, pressed to six, `TECH HIT`
   stayed on row 3
 
 ---
@@ -443,7 +443,7 @@ A Specified motion no longer goes missing with `Button = None` and
 - With `Button = None`, `Neutral` is now ignored and the motion goes in as it
   is. `Neutral` with a button (a dash-neutral normal) and the other directions
   with no button (replacing the final direction) are unchanged
-- Checked in play (`Input Motion = Up` jumps)
+- Verified in-game (`Input Motion = Up` jumps)
 
 ### Fix: Knockdown Logger cut its recordings into pieces under the menu
 
@@ -481,7 +481,7 @@ longer loses the counter after a hit stun or a block.
   re-aimed at the facing of the moment they go in
 - In the developer's recordings (Sasquatch, dash cancel + MP), wake-ups that
   turned failed 9 of 9 before and dashed 3 of 3 after. Wake-ups that did not
-  turn are unchanged. Also checked in play
+  turn are unchanged. Also verified in-game
 - A dash as the first step of Action Steps may share the same shape, but has
   no recordings yet, so it is unchanged
 
@@ -498,7 +498,7 @@ longer loses the counter after a hit stun or a block.
 - Action Steps or Action Patterns into their second step or later, and repeats
   by `Loop Steps` or Specified's `Loop`, still end at the menu. Recording
   playback, `Looped Playback` included, still pauses and carries on
-- Checked in play (the counter after a hit stun the menu was opened in, and a
+- Verified in-game (the counter after a hit stun the menu was opened in, and a
   wake-up with settings changed during the knockdown)
 
 ### Manual
@@ -517,7 +517,7 @@ after the menu. The HUD's "Bubble" no longer shows up where it does not belong.
 - An Action Steps dash cancel keeps holding back until the next step's button
   goes in. When v11.7.28.2 made the menu end the action, that hold was not
   cleared, so it went on after the menu closed. Step one's `Hold` was the same
-- Ending the action at the menu now clears them too. Checked in play
+- Ending the action at the menu now clears them too. Verified in-game
 
 ### Fix: a Specified reversal still came out after the menu
 
@@ -529,7 +529,7 @@ after the menu. The HUD's "Bubble" no longer shows up where it does not belong.
 - Opening the menu now ends them, including one still waiting to come out. The
   same knockdown or hit does not bring it back; it starts again on the next
   trigger
-- Not checked in play yet
+- Not verified in-game yet
 
 ### Fix: the HUD's "Bubble" could show on an ordinary hit
 
