@@ -84,6 +84,8 @@ The distinction is **the precision of reproduced actions and the detail availabl
 <a id="01-purpose"></a>
 ## Start here: choose a drill and learn the displays
 
+**In this chapter, pick the drill you want and find the chapter to read first.** Choose by whether you want to practice defense, offense, command inputs, or move data.
+
 ### Choose what to practice
 
 **Practice defense**
@@ -172,6 +174,8 @@ From installation to your first drill.
 <a id="02-install"></a>
 ## 1. Installation and first setup
 
+**In this chapter, set up a separate FBNeo installation for training and run the first check.** Once setup is done, you can start practicing with the tutorial in chapter 3.
+
 ### 1.1 Requirements
 
 - FBNeo included with Fightcade 2.
@@ -243,6 +247,8 @@ Start the copied training installation. Before proceeding, confirm that `Disable
 
 <a id="03-controls"></a>
 ## 2. Controls and position shortcuts
+
+**In this chapter, learn how to open the menus and quickly restore positions while practicing.** Once you know the position shortcuts, you can repeat the same situation as many times as you like.
 
 ### 2.1 Menu navigation
 
@@ -580,6 +586,8 @@ Building an action does not start it; it starts when a trigger comes. To repeat 
 
 <a id="04-dummy"></a>
 ## 4. Dummy defense, recovery and counter actions
+
+**In this chapter, set what the dummy does after blocking, after being hit, and on wake-up.** Choose anything from a single counter attack to Action Patterns, depending on the precision you need.
 
 ### 4.1 Basic defense settings
 
@@ -1220,6 +1228,8 @@ The two rows under the table average each step of the command over `Pass` attemp
 <a id="11-drills"></a>
 ## 10. Practice recipes
 
+**This chapter collects recipes for specific goals, each written from setup through checking.** Pick the drill you want and follow the steps as written.
+
 ### A. Hit confirms and stopping on block
 
 **Practice continuing a combo only on hit and stopping when it is blocked.**
@@ -1393,6 +1403,8 @@ Measure moves and gaps.
 
 <a id="10-data"></a>
 ## 11. Read move data and gaps
+
+**In this chapter, learn how Ticks relate to displayed frames, how to read move data, and how to measure gaps with Frame Meter and Meaty Timing.** You can check whether you can interrupt the opponent's offense, and on which Tick your wake-up attack connects.
 
 <a id="ticks-and-frames"></a>
 ### 11.1 Ticks versus displayed frames
@@ -1791,6 +1803,8 @@ Display and game settings, saving and updates, troubleshooting and the glossary.
 <a id="12-options"></a>
 ## 12. Display and game settings
 
+**In this chapter, adjust the on-screen displays and game settings for practice.** Show only the information you need and practice on a clean screen.
+
 ### 12.1 Keep the screen readable
 
 Enable only the readouts you need under `Display`.
@@ -1839,6 +1853,8 @@ With Anakaris as the dummy, `Pit of Blame` offers `None / Normal / ES / Random`.
 <a id="13-save"></a>
 ## 13. Saving, backups and updates
 
+**In this chapter, save and back up your settings and actions, and check the update procedure.** With a backup, you can return to the same practice setup after an update.
+
 | Content to preserve | Location or method |
 |---|---|
 | Settings, Action Steps and Action Patterns | `training_data/training_settings.json` |
@@ -1866,6 +1882,8 @@ When resetting settings for diagnosis, move the JSON aside instead of deleting i
 
 <a id="14-troubleshooting"></a>
 ## 14. Troubleshooting
+
+**In this chapter, find what to check first when something does not start or does not work.** Find the row that matches your symptom and try its checks.
 
 | Symptom | Check first |
 |---|---|
@@ -1896,6 +1914,8 @@ For reports, include version, P1/P2 characters, which character is on each side,
 
 <a id="15-reference"></a>
 ## 15. Glossary and reference version
+
+**In this chapter, look up the terms used in this manual and the version used for verification.** When a word is unfamiliar, check its meaning here.
 
 | Term | Meaning here |
 |---|---|
