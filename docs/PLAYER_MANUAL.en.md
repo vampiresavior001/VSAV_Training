@@ -22,13 +22,13 @@ This fork controls dummy inputs on internal frames (Ticks; see [11.1](#ticks-and
 
 Action Steps builds on this control to define actions in internal frames. It supports individual responses, strings and complex combos, including definitions that can complete infinite combos for Bulleta (B.B. Hood) or Bishamon. Repeat these sequences to test your responses against more demanding offense.
 
-Recording and playback operate in displayed frames; use Action Steps for drills that need Tick-level timing ([Section 5](#05-recording)). This fork adds Quick Recording, which records with `P1 Coin` and plays the recording back on the spot, and Recording Wizard, which makes it easy to capture an input sequence from start to finish.
+Recording and playback operate in displayed frames; use Action Steps for drills that need Tick-level timing ([Section 5](#05-recording)). This version adds Quick Recording, which records with `P1 Coin` and plays the recording back on the spot, and Recording Wizard, which makes it easy to capture an input sequence from start to finish.
 
-For PB, you can check whether you delayed your input while still fitting six presses inside the window. For GC, you can see which inputs the game accepted and where you were late. For air guarding, you can see whether an interruptible gap existed, whether your press was well timed and who could act first after landing. This fork combines accurate dummy actions with detailed feedback on your response.
+For PB, you can check whether you delayed your input while still fitting six presses inside the window. For GC, you can see which inputs the game accepted and where you were late. For air guarding, you can see whether an interruptible gap existed, whether your press was well timed and who could act first after landing. This version combines accurate dummy actions with detailed feedback on your response.
 
 ### Compared with the original
 
-| Feature | Original | This fork |
+| Feature | Original | This version |
 |---|---|---|
 | Counter actions and reversals | Specified inputs and character-specific move activation, with limitations on earliest timing at turbo speed and delays from entering motions | Input control in internal frames, with improved wake-up, post-block and landing timing; the start and the button press can also be varied at random each time |
 | Move data | Frame Data uses displayed frames, giving unstable measurements at turbo speeds | Tick Data measures internal frames, with startup, active time, recovery and advantage conventions aligned with the frame data tables ([11.2](#tick-data)) |
@@ -802,7 +802,7 @@ With `Quick Recording = no`, `P1 Coin` only switches which character you control
 <a id="recording-wizard"></a>
 ### 5.2 Record with Recording Wizard
 
-Recording Wizard, added in this fork, captures an input sequence from start to finish automatically. It saves you from starting and stopping the recording yourself; the recording itself is in displayed frames, as with Quick Recording.
+Recording Wizard, added in this version, captures an input sequence from start to finish automatically. It saves you from starting and stopping the recording yourself; the recording itself is in displayed frames, as with Quick Recording.
 
 1. Choose the desired dummy character as P2 and arrange the starting position.
 2. Open `Recording > Recording Wizard` with Right or LP.

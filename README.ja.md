@@ -102,7 +102,7 @@ AGの成立やGCの入力受付には乱数が関わるため、一度成功し�
 
 ## なぜTick単位なのか
 
-Tickはゲームの内部フレームです。ターボ3では表示3フレームの間に4 Tick進むので、表示フレームで数えると、入力のタイミングも技の測定値もずれることがあります。本フォークは、この内部フレームに合わせてダミーの入力を制御します。
+Tickはゲームの内部フレームです。ターボ3では表示3フレームの間に4 Tick進むので、表示フレームで数えると、入力のタイミングも技の測定値もずれることがあります。本バージョンは、この内部フレームに合わせてダミーの入力を制御します。
 
 | ゲーム速度 | 表示フレームと内部フレームの関係 |
 |---|---|
@@ -147,11 +147,11 @@ FBNeoを終了する前に編集内容を保存し、次のファイルをバッ
 
 ## フォーク元・クレジット
 
-本プロジェクトは、[VSAV_Trainingのfc2ブランチ](https://github.com/NBeing/VSAV_Training/tree/fc2)を基にしています。フォーク元にも記録・反撃設定・AGカウンター・GC受付表示があります。本フォークはそれらを土台に、動作再現の精度と振り返りの詳しさを拡張しています。[機能比較](docs/PLAYER_MANUAL.ja.md#fork-comparison)も参照してください。基盤となるトレーニングモードと、各スクリプトを作成・改善してきた貢献者、VSAVコミュニティに感謝します。
+本プロジェクトは、[VSAV_Trainingのfc2ブランチ](https://github.com/NBeing/VSAV_Training/tree/fc2)を基にしています。フォーク元にも記録・反撃設定・AGカウンター・GC受付表示があります。本バージョンはそれらを土台に、動作再現の精度と振り返りの詳しさを拡張しています。[機能比較](docs/PLAYER_MANUAL.ja.md#fork-comparison)も参照してください。基盤となるトレーニングモードと、各スクリプトを作成・改善してきた貢献者、VSAVコミュニティに感謝します。
 
 Frame Meterは、tirsod氏の[VSAV_FrameMeter](https://github.com/tirsod/VSAV_FrameMeter)から取り込みました。
 
-ゲーム内部の解析（ROMの逆アセンブル）は、VMP_MBD氏の[CPS2の解析資料](https://publish.obsidian.md/mbd/Projects/CPS2/CPS2+Projects)（ヴァンパイア セイヴァーの解析ノートを含む）を道しるべに進めました。最速リバーサルをはじめとする本フォークの改良は、この資料を手がかりにした解析から生まれました。深く感謝します。Tick Dataの数え方は、[Darkstalkers Frame Data（ヴァンパイアセイヴァー データ）](http://darkstalkers.web.fc2.com/savior/savior.html)の技表に合わせています。
+ゲーム内部の解析（ROMの逆アセンブル）は、VMP_MBD氏の[CPS2の解析資料](https://publish.obsidian.md/mbd/Projects/CPS2/CPS2+Projects)（ヴァンパイア セイヴァーの解析ノートを含む）を道しるべに進めました。最速リバーサルをはじめとする本バージョンの改良は、この資料を手がかりにした解析から生まれました。深く感謝します。Tick Dataの数え方は、[Darkstalkers Frame Data（ヴァンパイアセイヴァー データ）](http://darkstalkers.web.fc2.com/savior/savior.html)の技表に合わせています。
 
 <details>
 <summary>フォーク元READMEのクレジット</summary>
