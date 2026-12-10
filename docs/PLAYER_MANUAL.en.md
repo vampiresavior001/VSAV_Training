@@ -18,7 +18,7 @@ See the [README](../README.md) for a feature overview. This manual explains how 
 <details>
 <summary>Tick control and comparison with the original</summary>
 
-This fork controls dummy inputs on internal frames (Ticks; see [11.1](#ticks-and-frames) for how they relate to displayed frames). It improves on the original version's ability to reproduce actions at the earliest possible moment and lets you specify actions on wake-up, after blocking and after landing. Alongside special-move reversals, you can make the dummy use light attacks or throws, jump or dash when it becomes able to act.
+This version controls dummy inputs on internal frames (Ticks; see [11.1](#ticks-and-frames) for how they relate to displayed frames). It improves on the original version's ability to reproduce actions at the earliest possible moment and lets you specify actions on wake-up, after blocking and after landing. Alongside special-move reversals, you can make the dummy use light attacks or throws, jump or dash when it becomes able to act.
 
 Action Steps builds on this control to define actions in internal frames. It supports individual responses, strings and complex combos, including definitions that can complete infinite combos for Bulleta (B.B. Hood) or Bishamon. Repeat these sequences to test your responses against more demanding offense.
 
