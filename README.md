@@ -104,7 +104,7 @@ Example: Demitri's jumping LP meets Morrigan's wake-up, and he lands in time to 
 You can also practice [interrupts after air guarding](docs/PLAYER_MANUAL.en.md#air-guard-gaps), [sequence supers](docs/PLAYER_MANUAL.en.md#command-trainer), [mashing out of grabs](docs/PLAYER_MANUAL.en.md#grab-mashing) and [option selects on a cross-up](docs/PLAYER_MANUAL.en.md#side-switch-os). To find a feature by goal, see [Choose what to practice](docs/PLAYER_MANUAL.en.md#01-purpose) in the manual.
 ## Why Ticks
 
-A Tick is an internal game frame. At Turbo 3, four Ticks pass in three displayed frames, so counting in displayed frames can throw off both input timing and move measurements. This version controls the dummy's inputs on that internal clock.
+A Tick is an internal game frame. At Turbo 3, four Ticks pass in three displayed frames, so counting in displayed frames can throw off both input timing and move measurements. This tool controls the dummy's inputs on that internal clock.
 
 | Game speed | Displayed frames and internal frames |
 |---|---|
@@ -145,11 +145,11 @@ Update the separate training installation. The downloaded files may include reco
 When reporting a problem, include the version, P1/P2 characters, which character is on each side, screenshots of your settings and steps to reproduce the problem. Confirm that `Disabled` is selected under `Video > Runahead`, and mention any red Runahead warning in your report.
 ## Original project and credits
 
-This project is based on [VSAV_Training's fc2 branch](https://github.com/NBeing/VSAV_Training/tree/fc2). The original already includes recording, reversal settings, a PB counter and a GC-window display. This version builds on them with more precise action reproduction and more detailed feedback; see the [feature comparison](docs/PLAYER_MANUAL.en.md#fork-comparison). Thanks to the creators and contributors of the original training mode and its scripts, and to the VSAV community.
+This project is based on [VSAV_Training's fc2 branch](https://github.com/NBeing/VSAV_Training/tree/fc2). The original already includes recording, reversal settings, a PB counter and a GC-window display. This tool builds on them with more precise action reproduction and more detailed feedback; see the [feature comparison](docs/PLAYER_MANUAL.en.md#fork-comparison). Thanks to the creators and contributors of the original training mode and its scripts, and to the VSAV community.
 
 The Frame Meter comes from tirsod's [VSAV_FrameMeter](https://github.com/tirsod/VSAV_FrameMeter).
 
-Reverse engineering of the game (disassembling the ROM) was guided by VMP_MBD's [CPS2 research notes](https://publish.obsidian.md/mbd/Projects/CPS2/CPS2+Projects), which include notes on Vampire Savior. The earliest-possible reversals and this version's other improvements grew out of analysis that started from these notes. Many thanks. Tick Data counts frames the same way as the [Darkstalkers Frame Data](http://darkstalkers.web.fc2.com/savior/savior.html) tables.
+Reverse engineering of the game (disassembling the ROM) was guided by VMP_MBD's [CPS2 research notes](https://publish.obsidian.md/mbd/Projects/CPS2/CPS2+Projects), which include notes on Vampire Savior. The earliest-possible reversals and this tool's other improvements grew out of analysis that started from these notes. Many thanks. Tick Data counts frames the same way as the [Darkstalkers Frame Data](http://darkstalkers.web.fc2.com/savior/savior.html) tables.
 
 <details>
 <summary>Credits from the original README</summary>
