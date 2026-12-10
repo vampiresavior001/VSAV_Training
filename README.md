@@ -103,7 +103,7 @@ See [PB practice](docs/PLAYER_MANUAL.en.md#08-pb) and [GC practice](docs/PLAYER_
 
 ## Why Ticks
 
-A Tick is an internal game frame. At Turbo 3, four Ticks pass in three displayed frames, so counting in displayed frames can throw off both input timing and move measurements. This fork controls the dummy's inputs on that internal clock.
+A Tick is an internal game frame. At Turbo 3, four Ticks pass in three displayed frames, so counting in displayed frames can throw off both input timing and move measurements. This version controls the dummy's inputs on that internal clock.
 
 | Game speed | Displayed frames and internal frames |
 |---|---|
@@ -148,11 +148,11 @@ When reporting a problem, include the version, P1/P2 characters, which character
 
 ## Original project and credits
 
-This project is based on [VSAV_Training's fc2 branch](https://github.com/NBeing/VSAV_Training/tree/fc2). The original already includes recording, reversal settings, a PB counter and a GC-window display. This fork builds on them with more precise action reproduction and more detailed feedback; see the [feature comparison](docs/PLAYER_MANUAL.en.md#fork-comparison). Thanks to the creators and contributors of the original training mode and its scripts, and to the VSAV community.
+This project is based on [VSAV_Training's fc2 branch](https://github.com/NBeing/VSAV_Training/tree/fc2). The original already includes recording, reversal settings, a PB counter and a GC-window display. This version builds on them with more precise action reproduction and more detailed feedback; see the [feature comparison](docs/PLAYER_MANUAL.en.md#fork-comparison). Thanks to the creators and contributors of the original training mode and its scripts, and to the VSAV community.
 
 The Frame Meter comes from tirsod's [VSAV_FrameMeter](https://github.com/tirsod/VSAV_FrameMeter).
 
-Reverse engineering of the game (disassembling the ROM) was guided by VMP_MBD's [CPS2 research notes](https://publish.obsidian.md/mbd/Projects/CPS2/CPS2+Projects), which include notes on Vampire Savior. The earliest-possible reversals and this fork's other improvements grew out of analysis that started from these notes. Many thanks. Tick Data counts frames the same way as the [Darkstalkers Frame Data](http://darkstalkers.web.fc2.com/savior/savior.html) tables.
+Reverse engineering of the game (disassembling the ROM) was guided by VMP_MBD's [CPS2 research notes](https://publish.obsidian.md/mbd/Projects/CPS2/CPS2+Projects), which include notes on Vampire Savior. The earliest-possible reversals and this version's other improvements grew out of analysis that started from these notes. Many thanks. Tick Data counts frames the same way as the [Darkstalkers Frame Data](http://darkstalkers.web.fc2.com/savior/savior.html) tables.
 
 <details>
 <summary>Credits from the original README</summary>
