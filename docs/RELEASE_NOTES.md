@@ -20,6 +20,9 @@ See each release for details. Features are listed by their current menu names.
 
 ## v11.7.36
 
+**Affected:** players practicing reversals in the Victor matchup (after a combo ending in an electric heavy punch)  
+**Settings change:** none
+
 The dummy now performs the reversal on time after Victor's electric heavy
 punch.
 
@@ -44,6 +47,9 @@ punch.
 ---
 
 ## v11.7.35
+
+**Affected:** players using All Guard against Bishamon's Enma Seki, and anyone whose FBNeo sometimes closed right after startup  
+**Settings change:** none
 
 The dummy's `All Guard` no longer attempts to stand-block Bishamon's Enma
 Seki and get hit. FBNeo no longer sometimes closes right after start-up.
