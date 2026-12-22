@@ -242,8 +242,10 @@ button_gesture =
 -- the arm calculation depends on, so logging the real thing removes any doubt
 -- about which command a batch was measured with.
 function queue_input_sequence(_player_obj, _sequence, _hold_last)
-	if debugKnockdownModule and debugKnockdownModule.mark_write and _sequence then
-		debugKnockdownModule.mark_write("seq_queued", #_sequence,
+	-- Looked up, not required: this file must not change when the logger loads.
+	local _dk = package.loaded["./scripts/debugKnockdown"]
+	if _dk and _dk.mark_write and _sequence then
+		_dk.mark_write("seq_queued", #_sequence,
 			(globals and globals.options and globals.options.counter_attack_stick) or 0)
 	end
   if _sequence == nil or #_sequence == 0 then

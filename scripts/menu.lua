@@ -2221,7 +2221,7 @@ return {
           end,
           right = function(_self) _self:validate() end,
           description = function()
-            return "Ends the match and goes back to the character select screen, the same as\nLua Hotkey 4. LP or Right does it.\nRecordings stop, the recording savestate is dropped, and the trainer\nreadouts are cleared - none of them describe the next match."
+            return "Ends the match and goes back to the character select screen, the same as\nLua Hotkey 4. LP or Right does it.\nRecordings stop, the saved state can no longer be restored, and the trainer\nreadouts are cleared - none of them describe the next match."
           end },
       }
     },
@@ -2233,7 +2233,7 @@ return {
         -- integer_menu_item("P2 Char Palette", training_settings, "p2_char_palette", 0, 255, false, 0,0,"Scroll through these on char select to see if you like one\nMany do not look good"),
 
         checkbox_menu_item("HUD (Life / Meter)", training_settings, "display_hud", true, "Red and white life for both players at the top of the screen, the meter, and\nthe character specific readouts - curse, Dark Force timer, and the count left\non P2 in Aulbath's Water Jail (Bubble).\nTech hit has its own row under this one.\nThe trainers and the input bar are not part of this; they have their own rows."),
-        child_of("display_hud", checkbox_menu_item("Show Tech Hit Mash", training_settings, "display_tech_hit", false, "Timer and Mash under the characters while the tech hit window is open - the\nraw $1AB and $170, straight from the game.\nShow PB Counter on this tab reads the same two bytes and draws them as a\nhistory, so this is the same information twice.\nPart of the HUD row above - it comes off with that as well.")),
+        child_of("display_hud", checkbox_menu_item("Show Tech Hit Mash", training_settings, "display_tech_hit", false, "Timer and Mash under the characters while the tech hit window is open - the\nraw $1AB and $170, straight from the game.\nShow PB Counter on the Trainer tab reads the same two bytes and draws them as a\nhistory, so this is the same information twice.\nPart of the HUD row above - it comes off with that as well.")),
         -- Moved up from below Show P2 Inputs (2026-10-04): indented, a child
         -- has to sit under its parent or the indent points at the wrong row.
         child_of("display_hud", checkbox_menu_item("Show Character Specific", training_settings, "display_char_specific", false, "Two readouts that exist for one character each, from before this menu had rows\nfor them: Anakaris's swallowed projectile, and Aulbath's Direct Scissors with\nits command lighting up green as 2,2 + PP goes in.\nNothing on screen says what either one is, which is why they ship off.\nPart of the HUD row above - it comes off with that as well.")),

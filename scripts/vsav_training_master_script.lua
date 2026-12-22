@@ -150,8 +150,9 @@ if show_controls_message == true then
 	-- Lua Hotkey 1, not Start: the Start toggle in controller.lua is commented
 	-- out, and this line sent new players to a button that does nothing.
 	print("* Lua Hotkey 1 opens the training menu (set it in Input > Map Game Inputs).")
-	print("* Press P1 Coin to swap controls to the dummy.")
-	print("* Press Volume Up to record the dummy, Volume Down to play it back.")
+	print("* Press P1 Coin to record the dummy; press it again to stop and play it back.")
+	print("* Volume Down plays or stops the recording in the Playback Slot.")
+	print("* Volume Up goes back to the saved state; press it twice to save one.")
 	print("* Hold a direction and press Lua Hotkey 2 to reposition both characters.")
 	print("* Lua Hotkey 3 toggles looping playback.")
 	print("* Lua Hotkey 4 returns to character select.")
@@ -797,9 +798,21 @@ emu.registerbefore(function()
 	then
 		last_dummy_config[globals.current_frame] = globals.parsed_dummy_state
 		last_dummy_dict[globals.current_frame] = globals["dummy"]
-		if util.tablelength(last_dummy_config) > globals.graph_data_max then
-			last_dummy_dict[globals.current_frame - globals.graph_data_max]  = nil
-			last_dummy_config[globals.current_frame - globals.graph_data_max] = nil
+		-- EVERYTHING OUT OF RANGE GOES, NOT ONE FRAME'S WORTH.
+		--
+		-- This used to drop only current_frame - graph_data_max. Character
+		-- select returns before this line while framecount runs on, so the
+		-- last hundred frames of each match were never that one frame again
+		-- and stayed for the session: 2000 records after twenty matches, and
+		-- a full collection every frame once memory passes the limit in the
+		-- main loop (2026-12-22). A number ahead of now is left from before a
+		-- state load took the count back.
+		local _now, _keep = globals.current_frame, globals.graph_data_max
+		for _k in pairs(last_dummy_config) do
+			if _k <= _now - _keep or _k > _now then
+				last_dummy_config[_k] = nil
+				last_dummy_dict[_k] = nil
+			end
 		end
 	end
 
@@ -1070,7 +1083,7 @@ if savestate.registersave and savestate.registerload then --registersave/registe
 		-- is placed against ticks counted from before the load. Whatever is
 		-- left of it then lands in the wrong place - which is why push block
 		-- gets less reliable with Use Savestate Upon Recording on: its taps
-		-- have to fall inside a 12 tick window, and a loop reloading mid-guard
+		-- have to fall inside a 14 Tick window, and a loop reloading mid-guard
 		-- leaves the rest of them pointing at ticks that no longer exist.
 		-- Cleared here so the next guard arms from scratch.
 		-- An action sequence's remaining segments are held on the Lua side, so
@@ -1163,7 +1176,7 @@ while true do
 					gui.text(5, emu.screenheight() - 40, "Selected stage: " .. stageDataModule.get_stage_name(globals.desired_stage))
 				end
 				gui.text(0,0, 
-				"Open Input --> Map Game Inputs --> Lua Hotkey 1 and set it for the menu button\nSet Volume Up to record dummy    Volume Down for playback \nLua Hotkey 4 to return to CSS at any time"
+				"Open Input --> Map Game Inputs --> Lua Hotkey 1 and set it for the menu button\nIn a match: P1 Coin records   Volume Down plays   Volume Up restores (twice: saves)\nLua Hotkey 4 to return to CSS at any time"
 			)
 			end
 			return

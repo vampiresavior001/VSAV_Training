@@ -649,7 +649,7 @@ local function parse(macro)
 
 	warning("input left unprocessed: " .. junk, junk:len() > 0) --Report anything left unresolved.
 
-	if warning("brackets were left open.", inbrackets) then char(">") end --Check if brackets still open.
+	local broken = warning("brackets were left open.", inbrackets) --Check if brackets still open.
 
 	for p = 1,nplayers do --Check for keys still pressed.
 		local leftovers = ""
@@ -670,6 +670,16 @@ local function parse(macro)
 	end
 
 	frame = 0
+	-- A DAMAGED FILE IS NOT PLAYED. This called char(">"), a function that is
+	-- defined nowhere, and stopped the script. Only here, after the two loops
+	-- above: keys the file left pressed or held would go into the next one, and
+	-- so would its incremental wait, which parse() reuses without reading.
+	if broken then
+		print("Error: '" .. tostring(macro) .. "' is damaged and was not played.")
+		inputstream = nil
+		wait = {}
+		return nil
+	end
 	return frame
 end
 local function get_playback_file( with_slot_num)

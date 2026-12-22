@@ -6,7 +6,7 @@ This guide explains how to use VSAV_Training, a Vampire Savior training mode for
 
 This guide uses **PB (Push Block)**, matching the English UI. Menu options are shown by their on-screen names, such as `Show PB Counter`.
 
-For **v11.7.36 / Fightcade 2's FBNeo / Japanese `vsavj` (970519 Japan)**. Installation instructions are for Windows. Unless stated otherwise, you control P1 and the dummy is P2.
+For **v11.7.37 / Fightcade 2's FBNeo / Japanese `vsavj` (970519 Japan)**. Installation instructions are for Windows. Unless stated otherwise, you control P1 and the dummy is P2.
 
 [New here? Start with installation](#02-install) · [Practice defense: PB / GC](#sasquatch-pb-tutorial) · [Test offense: wake-up pressure](#wakeup-pressure-drill) · [Scope and verification](#verification-scope)
 
@@ -681,11 +681,13 @@ The row is hidden for `None`, `Guard Cancel` and `Push Block`. It shares its set
 | `Counter Attack - Specified` | Specifies an action after blocking or being hit, excluding wake-up |
 | `Reversal - Recording` | Plays a recording after blocking, being hit or waking up |
 | `Counter Attack - Recording` | Plays a recording after blocking |
-| `PB Recording` | Plays a recording after PB |
+| `PB Recording` | Plays a recording after PB; choose how the dummy enters the push block with `Push Block Type (PB Recording)` |
 | `Reversal - Action Steps` | Runs the edited sequence of steps |
 | `Reversal - Action Patterns` | Selects and runs a checked saved pattern |
 | `Reversal - Character Specific` | Activates a character-specific move through internal state changes, rather than normal command input |
 | `Counter Attack - Character Specific` | Legacy character-specific response with an on-screen crash warning; prefer Specified or Steps for ordinary practice |
+
+**Move and strength for Character Specific.** Both `Character Specific` types use `P2 Reversal List` for the move and `Reversal Strength` (`Light` / `Medium` / `Heavy` / `ES`) for its strength. Throws cannot be done with `Light`. Use `ES` for EX moves.
 
 <a id="beast-cannon-turn"></a>
 **Turning Gallon's Beast Cannon.** When the dummy is Gallon (Dark Gallon included) and `Guard Action Type = Guard Cancel`, the rows `Beast Cannon Turn 1` to `Turn 4` appear under `GC Input Delay (Ticks)`. They steer the Beast Cannon performed as the guard cancel by entering the chosen direction (any of eight) plus LP.
@@ -1014,7 +1016,7 @@ Use `Edit / Rename / Copy / Move / Delete` to manage the list. Naming opens a se
 
 The game pauses until you close the file dialog. If the emulator covers it, it comes back in front on its own; click it to use it.
 
-Import adds to the existing list without replacing it. Imported patterns start unchecked; review them before enabling them. A file identifying a different dummy character is rejected.
+Import adds to the existing list without replacing it. Imported patterns start unchecked; review them before enabling them. A pattern that contains something unusable, such as a move that does not exist or a Wait outside the range, is not added; the result shows how many were `skipped`. A file identifying a different dummy character is rejected.
 
 Exported files include each step's `Random Delay`. Importing into v11.7.21 or earlier ignores that value alone.
 
@@ -1812,6 +1814,8 @@ Enable only the readouts you need under `Display`.
 | Option | Purpose |
 |---|---|
 | `HUD (Life / Meter)` | Life, meter and related readouts |
+| `Show Tech Hit Mash` | Under the characters while the push block window is open: the Ticks left (Timer) and the presses counted (Mash). The same values as `Show PB Counter`, without the history. Requires the HUD |
+| `Show Character Specific` | Two character-specific readouts: the projectile Anakaris has swallowed, and the command input for Aulbath's Direct Scissors. Requires the HUD |
 | `Movelist` | Character move list |
 | `Display Hitboxes` | Hitbox display |
 | `Display Pushbox X Center` | Pushbox center; available when Hitboxes is enabled |
@@ -1844,6 +1848,17 @@ With Anakaris as the dummy, `Pit of Blame` offers `None / Normal / ES / Random`.
 
 `Analysis` provides internal timers for invulnerability, throw invulnerability, PB and other states. Leave these OFF for ordinary practice unless you need them.
 
+These options show values straight from the game.
+
+| Option | Value shown |
+|---|---|
+| `Show Throw Invuln Timer` | Throw invulnerability left, over the head as `Throw Inv` |
+| `Show Curse Timer` | Curse time left, over the head as `Curse` |
+| `Show PB Timer` | Push block window left, over the head as `PB`. A blocked hit sets it to 14; presses count until it reaches 0 |
+| `Show PB PushBack Timer` | Push block pushback left, over the head as `PB PushBack` |
+| `Show Hit Strength + PB PushBack` | At the top left, for each player: the strength of the last attack received and the push block pushback left |
+| `Show Projectile Allocation` | The game's own allocation for what can be on screen at once, in hex. A readout only; it does not change the value |
+
 `Random Guard Action % Check` checks how often `Random Guard Action %` allows the dummy to act. It shows the setting, the number of opportunities (`opp`) and how many passed the probability check (`roll+`). After eight chances it turns green when the measured rate is within five percentage points of the setting, and red otherwise.
 
 `Knockdown Logger` writes diagnostic logs under `scripts/reversal_logs`, including air-guard situations. `Show Pursuit Indicator` is explicitly marked incomplete; do not rely on it as a definitive OTG eligibility indicator.
@@ -1875,8 +1890,9 @@ To update:
 1. Save any Action Steps edits, then close the training menu.
 2. Close FBNeo.
 3. Copy the `training_data` folder and the entire `scripts/macro` folder elsewhere. When updating from a version that kept the settings in `scripts/training_settings.json`, copy that file too.
-4. Install the update in the separate training copy. The downloaded files may include recordings, so take care not to overwrite your own `.mis` files.
-5. Restart from the copied batch file and confirm that `Disabled` is selected under `Video > Runahead` and that your settings and recordings remain.
+4. Install the update in the separate training copy. The download includes its own `slot_1.mis` to `slot_5.mis`, so this replaces your recordings in `Slot 1` to `Slot 5`.
+5. Copy the `scripts/macro` folder you saved in step 3 back over the new `scripts/macro`.
+6. Restart from the copied batch file and confirm that `Disabled` is selected under `Video > Runahead` and that your settings and recordings remain.
 
 When resetting settings for diagnosis, move the JSON aside instead of deleting it. It contains your Steps and Patterns too. To share patterns, use Export so you can send the patterns without sharing your entire settings file.
 
@@ -1904,6 +1920,7 @@ When resetting settings for diagnosis, move the JSON aside instead of deleting i
 | Recording cannot be found | Character-specific slots, selected character, Playback Slot and random candidates. Play a Coin recording with `Play Quick Recording`; put it in a slot with `Copy to Slot` |
 | You want Coin only to switch control to P2 | `Recording > Quick Recording = no`. With `no`, stop recording playback first |
 | `Volume Up` does not start recording | From v11.7.28, `Volume Up` saves and restores the state. Record with `P1 Coin` or Recording Wizard ([Section 5](#05-recording)) |
+| A recording does not play, and the Lua console shows `brackets were left open` | The recording file (`.mis`) is damaged. Record it again or restore it from a backup |
 | An option is missing | Parent settings, Guard Action Type and character selection can hide it |
 | GC Command Trainer or Seq. Command Trainer does not appear | Whether `Trainer > Chain Trainer` is Off; neither is drawn while it is on ([11.7](#chain-trainer)) |
 | Numbers differ from a guide | Ticks versus displayed frames, speed, single move versus chain, measured side, super flash and projectile measurement limits |
@@ -1941,10 +1958,10 @@ For reports, include version, P1/P2 characters, which character is on each side,
 
 > This manual was checked against the target version's source code and release notes. The procedures in it were not run through in an emulator as a whole. What was confirmed in the game is noted in each release-notes entry. Example drills do not guarantee success with every character or setup.
 
-- Documentation updated: 2026-10-27. This does not include running the procedures in an emulator.
+- Documentation updated: 2026-12-22. This does not include running the procedures in an emulator.
 - Upstream comparison: [`fc2`, 92980a5](https://github.com/NBeing/VSAV_Training/tree/92980a561a10f81fdaf7c8e8b4e4b956bd1316c6). Earliest-input limitations and existing trainers were checked in [upstream menu.lua](https://github.com/NBeing/VSAV_Training/blob/92980a561a10f81fdaf7c8e8b4e4b956bd1316c6/scripts/menu.lua), and input delivery in [upstream controller.lua](https://github.com/NBeing/VSAV_Training/blob/92980a561a10f81fdaf7c8e8b4e4b956bd1316c6/scripts/controller.lua).
 - The comparison covers source-level features and control methods. An emulator A/B comparison and execution of the infinite-combo definitions were not performed while preparing this manual. The infinite-combo examples reflect use cases supplied by the developer.
-- Fork version: v11.7.36. On 2026-12-04 the labels used in this manual were checked against the target version's scripts. First checked at [351e310 (v11.7.16)](https://github.com/vampiresavior001/VSAV_Training/tree/351e31034a3e4eb067e60c4f74f17ec59277ca20).
+- Fork version: v11.7.37. On 2026-12-22 the labels used in this manual were checked against the target version's scripts. First checked at [351e310 (v11.7.16)](https://github.com/vampiresavior001/VSAV_Training/tree/351e31034a3e4eb067e60c4f74f17ec59277ca20).
 - [English README](../README.md) / [English release notes](RELEASE_NOTES.md).
 - Menus/settings: [menu.lua](../scripts/menu.lua), [config.lua](../scripts/config.lua).
 - Controls: [controller.lua](../scripts/controller.lua), [position.lua](../scripts/position.lua).

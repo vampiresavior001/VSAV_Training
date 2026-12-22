@@ -8,6 +8,15 @@ release install the file dialog and the name window therefore never opened -
 "ERROR: pattern_file.ps1 not found" (user, 2026-09-21). Deriving the list
 from the tree makes the next added file ship by default.
 
+AND ONLY WHAT IS COMMITTED. The walk alone also took whatever lay in scripts/:
+a settings backup under another name, a "copy" of a script, recordings changed
+on this machine. Listing only what git tracks would drop a forgotten new file
+without a word, which is the v11.7.6 mistake again. So the walk stays, and a
+file in it that git does not track, or that differs from the commit, stops the
+build. Build from a worktree of the version's tag:
+
+    git worktree add --detach <somewhere>/rel/emulator/fbneo <tag>
+
 Usage (from the fbneo repo root):
     python analysis/make_release_zip.py [version]
 
@@ -20,11 +29,12 @@ Exclusions (the same list every handoff section 7 has carried):
                                   (scripts/ until v11.7.23; training_data/ since,
                                   which is not walked at all)
     training_settings_pre_action_patterns.json
-    *.log, action_patterns_transfer.json
+    *.log, action_patterns_transfer.json, action_patterns_request.txt
     scripts/reversal_logs/  scripts/reversal_logs_archive/  scripts/savestate/
     macro/last_recording.mis  macro/wizard_temp.mis  macro/*/test/
 """
 import os
+import subprocess
 import sys
 import zipfile
 
@@ -52,6 +62,7 @@ EXCLUDE_FILES = {
     "training_settings.json",
     "training_settings_pre_action_patterns.json",
     "action_patterns_transfer.json",
+    "action_patterns_request.txt",
     "last_recording.mis",
     "wizard_temp.mis",
     # Quick Recording's take (macro.lua quick_file): the user's, per dummy.
@@ -87,6 +98,39 @@ def walk(rel_dir, out):
             out.append(rel)
 
 
+def git_names(*args):
+    out = subprocess.run(["git"] + list(args), cwd=ROOT, check=True,
+                         capture_output=True).stdout
+    # -z: names outside ASCII come quoted otherwise.
+    return {n for n in out.decode("utf-8").split("\0") if n}
+
+
+def problems_with(names):
+    """Why this list must not be shipped; empty when it may be."""
+    try:
+        tracked = git_names("ls-files", "-z")
+        changed = git_names("diff", "--name-only", "-z", "HEAD")
+    except (OSError, subprocess.CalledProcessError) as e:
+        return ["git で確かめられない: %s" % e]
+    bad = ["git に無い: " + n for n in names if n not in tracked]
+    bad += ["コミットと違う: " + n for n in names if n in tracked and n in changed]
+    # The other way round: tracked, not excluded, and gone from the folder.
+    bad += ["フォルダーに無い: " + n for n in sorted(changed)
+            if n.startswith(("scripts/", "support/ips/", "docs/images/"))
+            and not excluded(os.path.basename(n))
+            and not os.path.exists(os.path.join(ROOT, n))]
+    for must in ("scripts/pattern_file.ps1", "scripts/name_prompt.ps1"):
+        if must not in names:
+            bad.append("入っていない: " + must)
+    # docs/development is for developers and lives on GitHub only; the zip is
+    # for players (user, 2026-09-30).
+    for must_not in ("scripts/training_settings", "training_data",
+                     "scripts/reversal_logs",
+                     "scripts/action_pattern_trace.log", "docs/development"):
+        bad += ["入れてはいけない: " + n for n in names if n.startswith(must_not)]
+    return bad
+
+
 def main():
     version = sys.argv[1] if len(sys.argv) > 1 else "v11.7.7"
     names = []
@@ -109,8 +153,14 @@ def main():
     # The manuals' screenshots, beside the manuals that show them.
     if os.path.isdir(os.path.join(ROOT, "docs", "images")):
         walk("docs/images", names)
-    if missing:
-        print("MISSING root files (skipped):", missing)
+    # Before anything is written: a stopped build leaves no zip behind, and an
+    # earlier zip of the same version stays as it was.
+    bad = ["ルートのファイルが無い: " + f for f in missing] + problems_with(names)
+    if bad:
+        for b in bad:
+            print("  NG " + b)
+        print("zip は作っていない (%d 件)" % len(bad))
+        return 1
 
     out = os.path.join(DIST, "VSAV_Training_%s.zip" % version)
     os.makedirs(DIST, exist_ok=True)
@@ -118,17 +168,9 @@ def main():
         for n in names:
             z.write(os.path.join(ROOT, n.replace("/", os.sep)), n)
     print("entries:", len(names))
-    for must in ("scripts/pattern_file.ps1", "scripts/name_prompt.ps1"):
-        print("contains %s:" % must, must in names)
-    # docs/development is for developers and lives on GitHub only; the zip is
-    # for players (user, 2026-09-30). Nothing walks it, and this says so.
-    for must_not in ("scripts/training_settings.json", "training_data",
-                     "scripts/reversal_logs",
-                     "scripts/action_pattern_trace.log", "docs/development"):
-        hit = [n for n in names if n.startswith(must_not)]
-        print("excluded %s:" % must_not, not hit)
     print("wrote", out, os.path.getsize(out), "bytes")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

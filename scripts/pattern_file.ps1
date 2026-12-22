@@ -1,7 +1,7 @@
 # Opens a native Windows file dialog and does the copy itself, for the Action
 # Pattern Library's Export and Import.
 #
-#   powershell -NoProfile -STA -ExecutionPolicy Bypass -File pattern_file.ps1 save stage.json
+#   powershell -NoProfile -STA -ExecutionPolicy Bypass -File pattern_file.ps1 save stage.json action_patterns_request.txt
 #
 # -STA is REQUIRED. Windows Forms dialogs need a single-threaded apartment, and
 # PowerShell 5.1 is STA when interactive but NOT when launched with -File from
@@ -31,21 +31,8 @@
 param(
   [Parameter(Mandatory = $true)][ValidateSet('save', 'open')][string]$Mode,
   [Parameter(Mandatory = $true)][string]$Payload,
-  # The character the library belongs to, so the suggested file name says whose
-  # patterns these are. A library is per character and a folder full of files
-  # all called the same thing is a folder nobody can use.
-  [string]$Who = '',
-  # The whole suggested file name, ready to use. The single-pattern export
-  # passes one that carries the pattern's own name, because a folder of
-  # one-pattern files all called the same thing is the same dead end. Empty
-  # means "build it from $Who as before".
-  [string]$Suggest = '',
-  # Where the dialog opens. Lua saves the folder the player last accepted a
-  # file in and hands it back here; a fresh process forgets everything on its
-  # own (RestoreDirectory would remember inside this process only, and the
-  # process lives for exactly one dialog). Invalid or empty falls back to the
-  # process location, which is what the tool did before this existed.
-  [string]$RememberDir = ''
+  # The file that holds the three values below, one per line.
+  [Parameter(Mandatory = $true)][string]$Request
 )
 
 $ErrorActionPreference = 'Stop'
@@ -54,6 +41,29 @@ $size = 0
 $dir = ''
 
 try {
+  # The values come in a file, one per line, never on the command line (see
+  # DIALOG_REQUEST in actionSequenceEditor.lua). Read in the console's output
+  # encoding: that is what this script's own output is written in, so a folder
+  # with Japanese in it comes back exactly as it was handed to Lua.
+  $req = [System.IO.File]::ReadAllText(
+    (Join-Path (Get-Location).Path $Request), [Console]::OutputEncoding) -split "`n"
+
+  # The character the library belongs to, so the suggested file name says whose
+  # patterns these are. A library is per character and a folder full of files
+  # all called the same thing is a folder nobody can use.
+  $Who = [string]$req[0]
+  # The whole suggested file name, ready to use. The single-pattern export
+  # passes one that carries the pattern's own name, because a folder of
+  # one-pattern files all called the same thing is the same dead end. Empty
+  # means "build it from $Who as before".
+  $Suggest = [string]$req[1]
+  # Where the dialog opens. Lua saves the folder the player last accepted a
+  # file in and hands it back here; a fresh process forgets everything on its
+  # own (RestoreDirectory would remember inside this process only, and the
+  # process lives for exactly one dialog). Invalid or empty falls back to the
+  # process location, which is what the tool did before this existed.
+  $RememberDir = [string]$req[2]
+
   Add-Type -AssemblyName System.Windows.Forms
 
   # An invisible top-most window to own the dialog. Without an owner it can

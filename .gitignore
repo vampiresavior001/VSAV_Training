@@ -51,6 +51,8 @@ reversal_logs_archive/
 # action - it is never meant to survive, and it holds whatever the player
 # last sent or received.
 /scripts/action_patterns_transfer.json
+# What the name and file windows are handed, removed when they close.
+/scripts/action_patterns_request.txt
 mame_code/
 mame_roms/
 __pycache__/

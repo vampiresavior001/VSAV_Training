@@ -18,7 +18,7 @@ New users can start immediately with the included Sasquatch PB and GC drill.
 
 **[Download the latest release](https://github.com/vampiresavior001/VSAV_Training/releases/latest)** · [Installation](#windows-installation) · [First drill](#first-pb-drill) · [English manual](docs/PLAYER_MANUAL.en.md) · [Discord](https://discord.gg/5fwSewN33p)
 
-This fork extends [VSAV_Training's fc2 branch](https://github.com/NBeing/VSAV_Training/tree/fc2). This README covers **v11.7.36**.
+This fork extends [VSAV_Training's fc2 branch](https://github.com/NBeing/VSAV_Training/tree/fc2). This README covers **v11.7.37**.
 
 ## What this training mode does
 
@@ -31,6 +31,7 @@ Randomness affects PB activation and GC input windows, so one successful attempt
 ![Pushblocking Sasquatch's short-dash LP twice. The second fits six presses inside the window and PB activates. PB Count and PB Stats update](docs/images/pb_demo.gif)
 
 Pushblocking Sasquatch's short-dash LP twice. The second fits six presses inside the window and PB activates. Where you pressed, how many times and your success rate appear on screen at once.
+
 ## Windows installation
 
 The target game is **Vampire Savior - the lord of vampire (970519 Japan / `vsavj`)**.
@@ -56,6 +57,7 @@ Use a short path with no non-ASCII characters (such as Japanese); spaces are fin
 
 <a id="first-ag-drill"></a>
 <a id="first-pb-drill"></a>
+
 ## First drill: Practice PB and GC against Sasquatch
 
 Make Sasquatch perform short-dash LP, then practice PB (Push Block) and GC (Guard Cancel) against it. The included pattern lets you start practicing before building your own sequence.
@@ -78,6 +80,7 @@ Start by trying either PB or GC; looping and building your own actions can wait 
 Left: check whether you still fit six presses when delaying PB. Right: see which GC directions and button presses the game accepted. See [how to read the screen](docs/PLAYER_MANUAL.en.md#screen-map) for each display.
 
 See [PB practice](docs/PLAYER_MANUAL.en.md#08-pb) and [GC practice](docs/PLAYER_MANUAL.en.md#09-gc) for how to read the input displays and decide what to adjust.
+
 ## Build your training opponent
 
 The dummy performs the action you set when something triggers it, such as blocking, being hit or waking up ([how the dummy works](docs/PLAYER_MANUAL.en.md#dummy-model)). Expand your options in this order as you need them:
@@ -87,6 +90,7 @@ The dummy performs the action you set when something triggers it, such as blocki
 3. **Use Action Patterns to mix several attacks.** Save sequences by name and have the dummy pick one at random from those you select ([Action Patterns](docs/PLAYER_MANUAL.en.md#07-patterns)).
 
 To have the dummy perform a single move, [Specified](docs/PLAYER_MANUAL.en.md#dummy-guard-action) sets it by command and button.
+
 ## Test your offense and measure moves
 
 | Goal | How to use the tool |
@@ -102,6 +106,7 @@ To have the dummy perform a single move, [Specified](docs/PLAYER_MANUAL.en.md#du
 Example: Demitri's jumping LP meets Morrigan's wake-up, and he lands in time to block a reversal special ([setup and verification steps](docs/PLAYER_MANUAL.en.md#safe-jump-example)).
 
 You can also practice [interrupts after air guarding](docs/PLAYER_MANUAL.en.md#air-guard-gaps), [sequence supers](docs/PLAYER_MANUAL.en.md#command-trainer), [mashing out of grabs](docs/PLAYER_MANUAL.en.md#grab-mashing) and [option selects on a cross-up](docs/PLAYER_MANUAL.en.md#side-switch-os). To find a feature by goal, see [Choose what to practice](docs/PLAYER_MANUAL.en.md#01-purpose) in the manual.
+
 ## Why Ticks
 
 A Tick is an internal game frame. At Turbo 3, four Ticks pass in three displayed frames, so counting in displayed frames can throw off both input timing and move measurements. This tool controls the dummy's inputs on that internal clock.
@@ -112,6 +117,7 @@ A Tick is an internal game frame. At Turbo 3, four Ticks pass in three displayed
 | Turbo 3 | Three displayed frames = four Ticks |
 
 Action Steps and measurements such as Tick Data use Ticks; recording and playback use displayed frames. Some older readouts, such as the dash trainers, still count displayed frames. See the list in [manual 11.1](docs/PLAYER_MANUAL.en.md#ticks-and-frames) for which unit each display uses.
+
 ## Manual
 
 The **[English player manual](docs/PLAYER_MANUAL.en.md)** covers controls, settings and how to interpret the readouts. If you are new, start with the [Section 3 tutorial](docs/PLAYER_MANUAL.en.md#sasquatch-pb-tutorial).
@@ -123,6 +129,7 @@ The **[English player manual](docs/PLAYER_MANUAL.en.md)** covers controls, setti
 ### Scope
 
 These installation instructions target Windows. Linux launch scripts are included, but not every feature has been verified on Linux or macOS. Action Patterns naming and file dialogs are implemented for Windows.
+
 ## Updates and backups
 
 Save your edits before closing FBNeo, then back up:
@@ -134,7 +141,8 @@ Save your edits before closing FBNeo, then back up:
 
 The settings file is in the `training_data` folder, outside `scripts`. When you first start a version that uses `training_data`, an existing `scripts/training_settings.json` is copied there automatically. The old file stays where it was as a copy and is no longer updated. Recordings are still in `scripts/macro`, so back up both.
 
-Update the separate training installation. The downloaded files may include recordings, so take care not to overwrite your own. Fully restart FBNeo afterward and confirm that `Disabled` is selected under `Video > Runahead`.
+Update the separate training installation. The download includes its own `slot_1.mis` to `slot_5.mis`, which replace your recordings, so copy your backed-up `scripts/macro` folder back over the new one after installing. Then fully restart FBNeo and confirm that `Disabled` is selected under `Video > Runahead`.
+
 ## Release history and reports
 
 - [Release notes](docs/RELEASE_NOTES.md) (starting with a summary of recent highlights)
@@ -143,6 +151,7 @@ Update the separate training installation. The downloaded files may include reco
 - [Discord](https://discord.gg/5fwSewN33p): questions, bug reports and feature requests are welcome here too
 
 When reporting a problem, include the version, P1/P2 characters, which character is on each side, screenshots of your settings and steps to reproduce the problem. Confirm that `Disabled` is selected under `Video > Runahead`, and mention any red Runahead warning in your report.
+
 ## Original project and credits
 
 This project is based on [VSAV_Training's fc2 branch](https://github.com/NBeing/VSAV_Training/tree/fc2). The original already includes recording, reversal settings, a PB counter and a GC-window display. This tool builds on them with more precise action reproduction and more detailed feedback; see the [feature comparison](docs/PLAYER_MANUAL.en.md#fork-comparison). Thanks to the creators and contributors of the original training mode and its scripts, and to the VSAV community.

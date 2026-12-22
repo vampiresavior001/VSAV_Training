@@ -101,7 +101,16 @@ local function get_frame_from_tick(target_tick, known_tick, known_frame,
     return base_frame
 end
 
+-- The console lines are for whoever is reading the logs: only with the
+-- Knockdown Logger on. The subscriptions below stay either way - the clocks
+-- run on them.
+local function console_on()
+	local dk = package.loaded["./scripts/debugKnockdown"]
+	return dk ~= nil and dk.enabled ~= nil and dk.enabled()
+end
+
 local function print_deltas()
+    if not console_on() then return end
     for k,v in pairs(exposed_deltas) do
 	    local state = v:getValue()
         local cycle, frame, tick = state.cycle, state.frame, state.tick
@@ -139,6 +148,7 @@ local rawStateServiceModule = {
   ["registerStart"] = function()
 	  -- log inputs to console
     local p1_input_history_subscription = globals.history_service_p1:subscribe(function(input_data)
+	if not console_on() then return end
 	local cycle, frame, tick = cycler:getValue(), framer:getValue(), ticker:getValue()
 	local dir = input_data.direction
 	local btns = format_btns(input_data.buttons)

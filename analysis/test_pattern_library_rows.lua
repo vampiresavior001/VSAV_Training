@@ -230,14 +230,14 @@ rows_eq("知らせの行", {
 })
 eq("カーソルは出ない", selected(), "")
 -- ここまでで画面は描かれた。次のフレームで箱が開く。
-answer = "vs Kai meaty"
+answer = "vs Rival meaty"
 E.registerBefore()
 eq("箱が開いた", calls, 1)
 eq("いまの名前が渡る", asked, "old name")
-title_eq("項目の画面へ戻っている", "REVERSAL ACTION PATTERNS: Morrigan  >  01  vs Kai meaty")
+title_eq("項目の画面へ戻っている", "REVERSAL ACTION PATTERNS: Morrigan  >  01  vs Rival meaty")
 tap("left")
 rows_eq("名前が変わった", {
-  ">  [x] 01  vs Kai meaty  >",
+  ">  [x] 01  vs Rival meaty  >",
   "   New  >",
   "   Add from current Steps  >",
   "   Export to a File  >",
@@ -256,7 +256,7 @@ E.registerBefore()
 eq("箱は開いた", calls, 1)
 tap("left")
 rows_eq("名前はそのまま", {
-  ">  [x] 01  vs Kai meaty  >",
+  ">  [x] 01  vs Rival meaty  >",
   "   New  >",
   "   Add from current Steps  >",
   "   Export to a File  >",

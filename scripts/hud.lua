@@ -9,6 +9,9 @@ local gcStatsModule = require "./scripts/gcStats"
 -- Read only for the frequency counter below. require returns the module
 -- already loaded by menu.lua, so this costs nothing at run time.
 local actionSequenceRunnerModule = require './scripts/actionSequenceRunner'
+-- Above draw_ag_why(), which reads it: declared below, it was a nil global
+-- there and the readout never drew.
+local debugKnockdownModule = require "./scripts/debugKnockdown"
 
 -- WHY All Guard IS HOLDING BACK, ON SCREEN.
 --
@@ -28,8 +31,6 @@ local function draw_ag_why()
 	gui.text(4, 24, "AG " .. prox_why .. " obj" .. tostring(prox_obj_n)
 		.. " dx" .. tostring(prox_dx), _c)
 end
-
-local debugKnockdownModule = require "./scripts/debugKnockdown"
 
 -- The arrangement hotkey 2 just chose, held for a moment so the lever
 -- combination can be seen to have landed without opening the menu. Wrapped by

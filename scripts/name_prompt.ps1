@@ -1,7 +1,7 @@
 # Asks for one line of text and prints it back. Used by the Action Pattern
 # Library, which has no way to type a name from inside FBNeo.
 #
-#   powershell -NoProfile -STA -ExecutionPolicy Bypass -File name_prompt.ps1 "current name" 66
+#   powershell -NoProfile -STA -ExecutionPolicy Bypass -File name_prompt.ps1 action_patterns_request.txt 66
 #
 # -STA is REQUIRED. Windows Forms needs a single-threaded apartment, and
 # PowerShell 5.1 is STA when interactive but NOT when launched with -File from
@@ -22,7 +22,8 @@
 #   VSAV_NAME_END
 
 param(
-  [string]$Current = '',
+  # The file that holds the current name.
+  [Parameter(Mandatory = $true)][string]$Request,
   [int]$Max = 66
 )
 
@@ -31,6 +32,14 @@ $status = 'ERROR: never ran'
 $name = ''
 
 try {
+  # The values come in a file, one per line, never on the command line (see
+  # DIALOG_REQUEST in actionSequenceEditor.lua). Read in the console's output
+  # encoding: that is what this script's own output is written in, so a folder
+  # with Japanese in it comes back exactly as it was handed to Lua.
+  $req = [System.IO.File]::ReadAllText(
+    (Join-Path (Get-Location).Path $Request), [Console]::OutputEncoding) -split "`n"
+  $Current = [string]$req[0]
+
   Add-Type -AssemblyName System.Windows.Forms
   Add-Type -AssemblyName System.Drawing
   # KEPT ON TOP WHILE IT IS OPEN, NOT ONLY WHEN IT OPENS (user, 2026-09-30).

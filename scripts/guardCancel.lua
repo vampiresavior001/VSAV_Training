@@ -1654,9 +1654,10 @@ end
 -- kd_motion_done says the knockdown motion has already gone in. It is mirrored
 -- onto globals so controller.lua can honour it: measured on the v141 batch the
 -- dummy pressed the same button a SECOND time about nine frames after the
--- first, with no seq_queued and no 0xFF8B94_inject in the log, which leaves
--- joypad.set(globals._input) in the master script as the only way it can have
--- reached the game. Nine frames into a light normal is inside its own recovery,
+-- first, with no 0xFF8B94_inject in the log, which points at
+-- joypad.set(globals._input) in the master script as the way it reached the
+-- game. (seq_queued was absent too, but that proved nothing: until v11.7.37
+-- controller.lua could not write it.) Nine frames into a light normal is inside its own recovery,
 -- and VSAV chain-cancels a normal into itself on a fresh press, so it comes out
 -- as a second swing.
 --
@@ -3604,6 +3605,8 @@ seq_debug = debugKnockdownModule
 -- Same reason: the editor asks whether "Recovered" would be a lie on this
 -- row, and the runner is where that is decided.
 seq_auto_needs_number = actionSequenceRunnerModule.auto_needs_number
+-- And whether a pattern from someone else's file can be played at all.
+seq_compile = actionSequenceRunnerModule.compile
 -- THE LANDING CLOCK, FOR Auto (Landing).
 --
 -- ticks_to_landing() replays the ROM's own physics - y, velocity, gravity and
@@ -4647,9 +4650,8 @@ memory.registerexec(0x0221CC, function()
 		-- THE SEQUENCE'S OWN STATE, per tick.
 		--
 		-- Two probes placed in controller.lua (seq_queued, release) never produced
-		-- a single record: mark_write is exported on debugKnockdown's module table
-		-- and that name is not bound in controller.lua's scope. Recording from
-		-- here instead, where it demonstrably works.
+		-- a single record: debugKnockdown's module was not bound in that file.
+		-- seq_queued is written since v11.7.37; this per-tick state stays here.
 		--
 		-- rl = released, cf = current_frame, sl = #sequence. The failing wake-ups
 		-- put their last entry out at free-3, so `released` must be getting set
@@ -7796,7 +7798,6 @@ local function service_held_reversal()
 		-- is nothing left to wait for.
 		hs_countdown = 1; hs_arm_lg = memory.readbyte(0xFF8081)
 		debugKnockdownModule.mark_write("hs_arm0c15c", memory.readword(0xFF895C), 0)
-		debugKnockdownModule.mark_write("hs_arm0c", _lead, 0)
 	end
 
 	-- Measure how many ticks a displayed frame is worth, so the countdowns
@@ -8508,7 +8509,7 @@ local function guardCancelCheck(run_dummy_input, macroLua_funcs)
 	-- free for whatever else is being tested.
 	--
 	-- Same sequence and same tick pacing as the guard-action version: its taps
-	-- are counted inside a 12 tick window, so they have to be spent in ticks.
+	-- are counted inside a 14 Tick window (ROM 0x023966), so they have to be spent in ticks.
 	-- QUEUED HERE, NOT VIA counter.sequence.
 	--
 	-- Measured: the sequence was built on all 16 guard edges and queued on
@@ -8961,7 +8962,7 @@ local function guardCancelCheck(run_dummy_input, macroLua_funcs)
 		  GA.af_queue(_defender, _defender.counter.sequence)
 		  -- HAND A PUSH BLOCK TO THE TICK HOOK (v184).
 		  --
-		  -- Its taps are counted by the game inside a 12 tick window, so they
+		  -- Its taps are counted by the game inside a 14 Tick window, so they
 		  -- have to be spent in ticks - see the note in
 		  -- process_pending_input_sequence. Tagged here rather than in
 		  -- queue_input_sequence because this is the only place that still

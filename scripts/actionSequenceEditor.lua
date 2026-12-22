@@ -1467,6 +1467,31 @@ local function clean_name(s, max)
 	return t
 end
 
+-- WHAT THE PLAYER TYPED OR SOMEONE SENT NEVER GOES ON THE COMMAND LINE.
+--
+-- io.popen runs its string through cmd.exe, and cmd expands %...% inside
+-- quotes too. A pattern name is text from someone else's file, so a name could
+-- close the quotes and run a command of its own the moment Rename was opened
+-- on it (reproduced 2026-12-22 with a harmless echo). A value ending in a
+-- backslash broke it as well: \" is an escaped quote to the program that reads
+-- the arguments, so "D:\" swallowed what came after it.
+--
+-- So the values go in a file with a fixed name, one per line, which the .ps1
+-- reads; the command line is made of nothing but constants. Removed as soon
+-- as the window closes. Written as raw bytes: see the .ps1 for the encoding.
+local DIALOG_REQUEST = "action_patterns_request.txt"
+local function write_request(values)
+	local f = io.open(DIALOG_REQUEST, "wb")
+	if f == nil then return false end
+	for _, v in ipairs(values) do
+		-- One value, one line. None of these has a line break of its own
+		-- except in a settings file edited by hand.
+		f:write((tostring(v):gsub("[\r\n]", "")), "\n")
+	end
+	f:close()
+	return true
+end
+
 -- Replaced wholesale by the offline tests, which must never spawn a process.
 function M.prompt_name(current)
 	if io.popen == nil then return nil end
@@ -1475,13 +1500,14 @@ function M.prompt_name(current)
 	-- 2>&1 MATTERS. Without it PowerShell's own errors go to stderr, Lua sees
 	-- only the interactive banner, and a failure reports as "nothing happened"
 	-- with no way to say why. That cost a whole probe run in 2026-09-16.
+	if not write_request({ clean_name(current, NAME_MAX) }) then return nil end
 	local cmd = 'powershell -NoProfile -STA -ExecutionPolicy Bypass -File "'
-		.. ps1 .. '" "' .. clean_name(current, NAME_MAX):gsub('"', "'") .. '" '
-		.. NAME_MAX .. ' 2>&1'
+		.. ps1 .. '" "' .. DIALOG_REQUEST .. '" ' .. NAME_MAX .. ' 2>&1'
 	local f = io.popen(cmd, "r")
-	if f == nil then return nil end
+	if f == nil then os.remove(DIALOG_REQUEST) return nil end
 	local ok, out = pcall(function() return f:read("*a") end)
 	f:close()
+	os.remove(DIALOG_REQUEST)
 	if not ok or type(out) ~= "string" then return nil end
 	-- Markers, not line numbers: the banner and anything on stderr land on the
 	-- same stream, and neither of them is between these two.
@@ -1581,7 +1607,7 @@ end
 -- Replaced wholesale by the offline tests, which must never spawn a process.
 -- Returns the status word: OK, CANCELLED, or ERROR: something.
 -- The file name the save dialog offers. ASCII only and no path separators -
--- it is pasted into a command line and then into a Windows file name.
+-- it becomes part of a Windows file name.
 local function file_who()
 	local out = {}
 	for _, ch in ipairs({ string.byte(cid_name() or "", 1, 64) }) do
@@ -1597,8 +1623,7 @@ end
 -- own name. A folder of one-pattern files all called the same thing is the
 -- same dead end a folder of libraries called the same thing is. The pattern
 -- name carries whatever the player typed, so it is narrowed to the character
--- set file_who() allows - the value is pasted into a command line and then
--- into a Windows file name.
+-- set file_who() allows - the value becomes part of a Windows file name.
 local function file_name_of(s)
 	local out = {}
 	for _, ch in ipairs({ string.byte(tostring(s or ""), 1, 64) }) do
@@ -1643,15 +1668,23 @@ function M.transfer_file(mode, who, suggest, remember)
 	if io.popen == nil then return "ERROR: no io.popen", nil end
 	local ps1 = find_pattern_ps1()
 	if ps1 == nil then return "ERROR: pattern_file.ps1 not found", nil end
+	-- One of two words, never a value: see WHAT THE PLAYER TYPED above.
+	mode = (mode == "save") and "save" or "open"
+	if not write_request({ who or "", suggest or "", remember or remember_dir() }) then
+		return "ERROR: could not write the request file", nil
+	end
 	-- 2>&1, or PowerShell's errors go to stderr and Lua sees only the banner.
 	local cmd = 'powershell -NoProfile -STA -ExecutionPolicy Bypass -File "'
 		.. ps1 .. '" ' .. mode .. ' "' .. PATTERN_STAGE .. '" "'
-		.. tostring(who or "") .. '" "' .. tostring(suggest or "") .. '" "'
-		.. tostring(remember or remember_dir()):gsub('"', "'") .. '" 2>&1'
+		.. DIALOG_REQUEST .. '" 2>&1'
 	local f = io.popen(cmd, "r")
-	if f == nil then return "ERROR: io.popen returned nil", nil end
+	if f == nil then
+		os.remove(DIALOG_REQUEST)
+		return "ERROR: io.popen returned nil", nil
+	end
 	local ok, out = pcall(function() return f:read("*a") end)
 	f:close()
+	os.remove(DIALOG_REQUEST)
 	if not ok or type(out) ~= "string" then
 		return "ERROR: nothing came back", nil
 	end
@@ -1711,6 +1744,80 @@ local function export_one_now(i)
 	return st
 end
 
+-- ONE STEP OUT OF SOMEONE ELSE'S FILE, OR nil WHEN IT CANNOT BE USED.
+--
+-- Only values this editor could have written. A lever or button nobody knows
+-- used to come in as "added" and then press nothing (compile does not refuse
+-- those), and a wait of 1e308 or -999 went into the settings file as it was.
+--
+-- The lists only ever grew (checked back to v11.7.6, the first version with a
+-- library), so today's lists take every older export.
+local function in_list(list, id)
+	for _, e in ipairs(list) do
+		if e[2] == id then return true end
+	end
+	return false
+end
+
+local IMPORT_TIMING = {
+	[TIMING_CHAIN] = TIMING_CHAIN, [TIMING_CANCEL] = TIMING_CANCEL,
+	[TIMING_LATE_CANCEL] = TIMING_LATE_CANCEL,
+	[TIMING_LANDING] = TIMING_LANDING, [TIMING_RAPID] = TIMING_RAPID,
+	-- Gone, and read as Chain wherever a saved list is opened (M.open).
+	["late_chain"] = TIMING_CHAIN,
+}
+
+local function import_step(one)
+	if type(one) ~= "table" or type(one.action) ~= "string" then return nil end
+	local lever, button = one.lever, one.button
+	-- The short-lived "dash" step kept its motion in the lever.
+	local lever_ok = lever == nil or in_list(CUSTOM_LEVERS, lever)
+		or (one.action == "dash" and DASH_BACK[lever] ~= nil)
+	local button_ok = button == nil or in_list(CUSTOM_BUTTONS, button)
+	-- A step changed from an attack to a named move keeps the lever it had, and
+	-- exports carry it. Nothing reads it there, so an odd one is left behind
+	-- instead of costing the whole pattern.
+	local assembled = one.action == ATTACK_ID or one.action == CUSTOM_ID
+		or one.action == "dash"
+	if not lever_ok then
+		if assembled then return nil end
+		lever = nil
+	end
+	if not button_ok then
+		if assembled or one.action:sub(1, 3) == "sp." then return nil end
+		button = nil
+	end
+	local wait = WAIT_AUTO
+	if one.wait ~= nil then
+		wait = tonumber(one.wait)
+		-- % is what refuses a fraction, an infinity and a nan in one go.
+		if wait == nil or wait % 1 ~= 0 or wait < WAIT_AUTO or wait > WAIT_MAX then
+			return nil
+		end
+	end
+	local timing = nil
+	if one.timing ~= nil then
+		timing = IMPORT_TIMING[one.timing]
+		if timing == nil then return nil end
+	end
+	if one.hold ~= nil and type(one.hold) ~= "boolean" then return nil end
+	local out = { action = one.action, lever = lever, button = button,
+	              wait = wait, timing = timing, hold = one.hold }
+	-- Random Delay, clamped to 0..60 like everything else read
+	-- from someone else's file; 0 is left out.
+	local _rd = random_delay_value(one)
+	if _rd > 0 then out.random_delay = _rd end
+	return out
+end
+
+-- The runner's own answer to "can this be played". An action nobody has makes
+-- compile return nil, and a pattern like that sat in the list doing nothing.
+local function import_playable(steps)
+	if seq_compile == nil then return true end
+	local ok, list = pcall(seq_compile, { steps = steps })
+	return ok and list ~= nil
+end
+
 -- EVERYTHING IN THAT FILE IS SOMEONE ELSE'S. None of it is trusted.
 --
 -- Fields are copied into a fresh table one at a time rather than the loaded
@@ -1761,18 +1868,10 @@ local function import_now()
 		else
 			local steps, ok = {}, true
 			for j, one in ipairs(src) do
-				if type(one) ~= "table" then ok = false break end
-				steps[j] = {
-					action = one.action, lever = one.lever, button = one.button,
-					wait = tonumber(one.wait) or WAIT_AUTO,
-					timing = one.timing, hold = one.hold,
-				}
-				-- Random Delay, clamped to 0..60 like everything else read
-				-- from someone else's file; 0 is left out.
-				local _rd = random_delay_value(one)
-				if _rd > 0 then steps[j].random_delay = _rd end
+				steps[j] = import_step(one)
+				if steps[j] == nil then ok = false break end
 			end
-			if not ok then
+			if not ok or not import_playable(steps) then
 				skipped = skipped + 1
 			else
 				-- ADDED, NEVER REPLACING. An import that wiped the list would

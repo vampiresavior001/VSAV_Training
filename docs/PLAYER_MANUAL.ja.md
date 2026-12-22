@@ -6,7 +6,7 @@
 
 本書では **AG（アドバンシングガード）** と表記します。英語UIの **Push Block／PB** は同じ機能を指します。設定を探せるよう、`Show PB Counter` などの実際の項目名は変更せず記載します。
 
-対象：**v11.7.36／Fightcade 2 の FBNeo／日本版 `vsavj`（970519 Japan）**。導入手順は Windows 向けです。基本は自分が P1、ダミーが P2 の状態で説明します。
+対象：**v11.7.37／Fightcade 2 の FBNeo／日本版 `vsavj`（970519 Japan）**。導入手順は Windows 向けです。基本は自分が P1、ダミーが P2 の状態で説明します。
 
 [初めて使う方は導入から](#02-install) · [守りを練習する：AG・GC](#sasquatch-ag-tutorial) · [攻めを調べる：起き攻め](#wakeup-pressure-drill) · [対象環境・確認範囲](#verification-scope)
 
@@ -679,11 +679,13 @@ GCも同じ反復で練習できます。一回の試行ではAGかGCのどち�
 | `Counter Attack - Specified` | ガード・被弾後の行動を指定。起き上がりを含めない |
 | `Reversal - Recording` | ガード・被弾・起き上がり後に記録を再生 |
 | `Counter Attack - Recording` | ガード後に記録を再生 |
-| `PB Recording` | AG後に記録を再生 |
+| `PB Recording` | AG後に記録を再生。AGの押し方は `Push Block Type (PB Recording)` で指定 |
 | `Reversal - Action Steps` | 編集した一連のステップを実行 |
 | `Reversal - Action Patterns` | 使用チェックを付けた保存パターンから選んで実行 |
 | `Reversal - Character Specific` | キャラクター別の技を内部操作で発動。通常のコマンド入力とは異なる |
 | `Counter Attack - Character Specific` | 旧来のキャラ別反撃。画面内にもクラッシュの注意書きがあり、通常の練習はSpecifiedやStepsを優先 |
+
+**Character Specificの技と強さ。** 2つの `Character Specific` では、`P2 Reversal List` で技、`Reversal Strength`（`Light`／`Medium`／`Heavy`／`ES`）で強さを選びます。投げは `Light` では出せません。EXの技には `ES` を選んでください。
 
 <a id="beast-cannon-turn"></a>
 **ガロンのビーストキャノンの方向転換。** ダミーがガロン（ダークガロンを含む）で `Guard Action Type = Guard Cancel` のとき、`GC Input Delay (Ticks)` の下に `Beast Cannon Turn 1`〜`Turn 4` の行が出ます。ガードキャンセルで出したビーストキャノンを、選んだ方向（8方向）とLPで方向転換させます。
@@ -1012,7 +1014,7 @@ Waitの選択画面では `After / Landing / Rapid / Chain / Cancel / Late Cance
 
 ファイル選択ウィンドウを閉じるまでゲームは止まります。エミュレーターの裏に隠れても自動で手前に戻るので、クリックして操作してください。
 
-インポートは既存一覧への追加で、置き換えません。追加されたパターンは使用チェックがOFFです。内容を確認してから有効にしてください。キャラクター情報が現在のダミーと異なるファイルは拒否されます。
+インポートは既存一覧への追加で、置き換えません。追加されたパターンは使用チェックがOFFです。内容を確認してから有効にしてください。存在しない技や範囲外のWaitなど、使えない内容を含むパターンは追加されず、その数が結果に `skipped` と表示されます。キャラクター情報が現在のダミーと異なるファイルは拒否されます。
 
 書き出したファイルには、各ステップの `Random Delay` も入ります。v11.7.21 以前の版で取り込むと、この値だけが無視されます。
 
@@ -1810,6 +1812,8 @@ Action Steps側の `Auto (10)` が、この表示では `Dash > 12t` となる�
 | 項目 | 用途 |
 |---|---|
 | `HUD (Life / Meter)` | 体力・ゲージなどの表示 |
+| `Show Tech Hit Mash` | AGの受付中、キャラクターの足元に残りTick（Timer）と入力数（Mash）を表示。`Show PB Counter` と同じ値で、こちらは履歴を残さない。HUDがONのときだけ出る |
+| `Show Character Specific` | キャラクター固有の表示が2つ。アナカリスが飲み込んだ飛び道具と、オルバスのDirect Scissorsのコマンド入力。HUDがONのときだけ出る |
 | `Movelist` | キャラクターの技表 |
 | `Display Hitboxes` | 当たり判定の表示 |
 | `Display Pushbox X Center` | 押し合い判定の中心表示。HitboxesをONにすると選べる |
@@ -1842,6 +1846,17 @@ Action Steps側の `Auto (10)` が、この表示では `Dash > 12t` となる�
 
 `Analysis` は無敵・投げ無敵・AGなどの内部タイマーを確認する補助機能です。通常練習ではOFFのままで構いません。
 
+次の項目は、ゲーム内部の値をそのまま表示します。
+
+| 項目 | 表示する値 |
+|---|---|
+| `Show Throw Invuln Timer` | 投げ無敵の残り。頭上に `Throw Inv` |
+| `Show Curse Timer` | 呪いの残り。頭上に `Curse` |
+| `Show PB Timer` | AGの受付の残り。頭上に `PB`。攻撃をガードすると14になり、0になるまでの入力が数えられる |
+| `Show PB PushBack Timer` | AGで押し返す残り。頭上に `PB PushBack` |
+| `Show Hit Strength + PB PushBack` | 最後に受けた攻撃の強さと、AGで押し返す残りを、P1・P2それぞれ左上に表示 |
+| `Show Projectile Allocation` | 画面に同時に出せるものの、ゲーム側の割り当ての値（16進数）。表示だけで、値は変えない |
+
 `Random Guard Action % Check` は、ダミーが `Random Guard Action %` の設定どおりの割合で行動しているかを数えます。設定値、ダミーに来た機会の数（`opp`）、抽選で許可された数（`roll+`）などを表示します。機会が8回たまった後は、実測の割合が設定の±5ポイント以内なら緑、外れれば赤になります。
 
 `Knockdown Logger` をONにすると、`scripts/reversal_logs` に調査用ログを書きます。空中ガードも記録対象です。`Show Pursuit Indicator` は未完成と明記されているため、追い打ち可否の確定判定には使わないでください。
@@ -1873,8 +1888,9 @@ Action Steps側の `Auto (10)` が、この表示では `Dash > 12t` となる�
 1. Stepsなどの編集を保存し、通常メニューも閉じます。
 2. FBNeoを終了します。
 3. `training_data` フォルダーと `scripts/macro` 全体を別の場所へコピーします。設定を `scripts/training_settings.json` に置いていた版から更新するときは、そのファイルもコピーします。
-4. 新版のファイルをトレーニング専用の複製先へ配置します。配布物に記録ファイルが含まれる場合があるため、自分の `.mis` を不用意に上書きしないでください。
-5. 複製先のバッチからFBNeoを起動し直し、`Video > Runahead`で`Disabled`が選ばれていること、設定と記録が残っていることを確認します。
+4. 新版のファイルをトレーニング専用の複製先へ配置します。配布物にも `slot_1.mis`〜`slot_5.mis` が入っているため、`Slot 1`〜`Slot 5` の自分の記録はここで置き換わります。
+5. 手順3でコピーしておいた `scripts/macro` を、新版の `scripts/macro` に上書きで戻します。
+6. 複製先のバッチからFBNeoを起動し直し、`Video > Runahead`で`Disabled`が選ばれていること、設定と記録が残っていることを確認します。
 
 設定を初期化して切り分けたいときも、JSONを削除せず退避してから行ってください。このファイルには自分で作ったSteps・Patternsも入っています。共有用途では個人設定ファイル全体を配るより、パターンのExportを使う方が範囲を限定できます。
 
@@ -1902,6 +1918,7 @@ Action Steps側の `Auto (10)` が、この表示では `Dash > 12t` となる�
 | 記録した内容が見つからない | キャラ別スロットのON/OFF、選択キャラ、Playback Slot、ランダム再生の候補。Coinで記録した動きは `Play Quick Recording` で再生し、`Copy to Slot` でスロットへ |
 | CoinでP2を操作するだけにしたい | `Recording > Quick Recording = no`。`no` で再生中なら、先に再生を止める |
 | `Volume Up` で記録が始まらない | v11.7.28から `Volume Up` は状態の保存・復元。記録は `P1 Coin` かRecording Wizard（[5章](#05-recording)） |
+| 記録が再生されず、Luaのコンソールに `brackets were left open` と出る | 記録ファイル（`.mis`）が壊れている。録り直すか、バックアップから戻す |
 | 設定項目が見えない | 親設定、Guard Action Type、選択キャラクターによって非表示になる |
 | GC Command Trainer・Seq. Command Trainerが出ない | `Trainer > Chain Trainer` がOFFか。ONの間は表示しない（[11.7](#chain-trainer)） |
 | 数値が攻略情報と違う | Tick／表示フレーム、速度、単発／チェーン、測定側、暗転、飛び道具の測定範囲 |
@@ -1938,10 +1955,10 @@ Action Steps側の `Auto (10)` が、この表示では `Dash > 12t` となる�
 
 > 本書は対象版のソースコードとリリースノートを照合して作成しています。本書の手順そのものを、エミュレーター上で通して確かめたわけではありません。実機で確かめた内容は、リリースノートの各項目に記しています。練習レシピは、特定のキャラクター・組み合わせでの成功を保証するものではありません。
 
-- 文書更新：2026-10-27。エミュレーター上での手順の確認は含みません。
+- 文書更新：2026-12-22。エミュレーター上での手順の確認は含みません。
 - 比較対象のフォーク元：[`fc2`、92980a5](https://github.com/NBeing/VSAV_Training/tree/92980a561a10f81fdaf7c8e8b4e4b956bd1316c6)。最速入力の制約と既存トレーナーは[元のmenu.lua](https://github.com/NBeing/VSAV_Training/blob/92980a561a10f81fdaf7c8e8b4e4b956bd1316c6/scripts/menu.lua)、入力列の処理は[元のcontroller.lua](https://github.com/NBeing/VSAV_Training/blob/92980a561a10f81fdaf7c8e8b4e4b956bd1316c6/scripts/controller.lua)と照合。
 - 比較はソースに基づく機能・制御方式の確認。両版の実機比較および上記の永久コンボ定義の実行は本書作成時には未実施。永久コンボの例は開発者から提供された用途説明に基づく。
-- 対象：v11.7.36。項目名は2026-12-04に、本書に出てくる名前が対象版のスクリプトにあることを照合。最初の確認：[351e310（v11.7.16）](https://github.com/vampiresavior001/VSAV_Training/tree/351e31034a3e4eb067e60c4f74f17ec59277ca20)。
+- 対象：v11.7.37。項目名は2026-12-22に、本書に出てくる名前が対象版のスクリプトにあることを照合。最初の確認：[351e310（v11.7.16）](https://github.com/vampiresavior001/VSAV_Training/tree/351e31034a3e4eb067e60c4f74f17ec59277ca20)。
 - [README](../README.ja.md)／[日本語リリースノート](RELEASE_NOTES.ja.md)。
 - メニュー・設定：[menu.lua](../scripts/menu.lua)、[config.lua](../scripts/config.lua)。
 - 基本操作：[controller.lua](../scripts/controller.lua)、[position.lua](../scripts/position.lua)。

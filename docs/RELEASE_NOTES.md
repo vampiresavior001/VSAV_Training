@@ -18,6 +18,74 @@ See each release for details. Features are listed by their current menu names.
 
 ---
 
+## v11.7.37
+
+**Affected:** players who exchange Action Patterns files, and players who use recordings
+**Settings change:** none
+
+Pattern files from other people are now safer to import, and a damaged
+recording no longer stops the script. The on-screen instructions at start-up
+and on the character select screen now match the current controls.
+
+### Fix: names in received patterns are handled safely
+
+- Opening the name prompt or a file window for a pattern whose name contained
+  special characters could cause unintended behavior. The name is no longer
+  passed along directly
+- **On v11.7.36 or earlier, do not import pattern files from people you do
+  not know**
+- Verified in-game (renaming, exporting and importing)
+
+### Fix: unusable patterns were reported as "added"
+
+- A pattern with a move that does not exist, an unknown button or a Wait
+  outside the range was added to the list but never ran. It is now left out
+  and counted as `skipped`
+- Patterns exported from earlier versions can still be imported
+- Importing a bundled pattern was verified in-game
+
+### Fix: playing a damaged recording stopped the script
+
+- When a recording file (`.mis`) had an unclosed bracket, for example because
+  it was cut off, an error stopped the whole script. That recording is now
+  skipped and its file name is printed to the console
+
+### Fix: internal history kept growing over a long session
+
+- Each trip through character select left behind history of the dummy's state
+  that was no longer needed. Old history is now removed
+- Reversals still come out after the change, verified in-game (normal speed
+  and Turbo 3)
+
+### Change: on-screen instructions match the current controls
+
+- The start-up console text and the character select screen still described the
+  controls up to v11.7.27. They now say `P1 Coin` records, `Volume Down` plays
+  back, and `Volume Up` restores the state (press twice to save)
+- The descriptions of `Return to Character Select` and `Show Tech Hit Mash`
+  were corrected too
+- Verified in-game (character select screen)
+
+### Change: diagnostic output only with Knockdown Logger on
+
+- P1's inputs and similar lines were always printed to the console. They now
+  appear only while `Knockdown Logger` is on
+- The `All Guard` diagnostic text (`AG ...` at the top left), which never
+  worked, now also appears while `Knockdown Logger` is on
+- Verified in-game (the text at the top left)
+
+### Manual
+
+- The update steps now include copying your backed-up `scripts/macro` back
+  over the new version, because the download's `slot_1.mis` to `slot_5.mis`
+  replace your recordings (Section 13 and the README)
+- Added options that were missing: `P2 Reversal List`, `Reversal Strength` and
+  `Push Block Type (PB Recording)` in 4.2, two rows in 12.1, and the Analysis
+  readouts in 12.3
+- Added what to do about a damaged recording (Section 14)
+
+---
+
 ## v11.7.36
 
 **Affected:** players practicing reversals in the Victor matchup (after his electric heavy punch, on a single hit or a combo ender)  

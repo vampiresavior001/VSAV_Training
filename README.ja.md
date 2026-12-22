@@ -18,7 +18,7 @@ VSAV_Trainingは、『ヴァンパイア セイヴァー』向けのFightcade 2�
 
 **[ダウンロード（最新版）](https://github.com/vampiresavior001/VSAV_Training/releases/latest)** · [導入](#windowsでの導入) · [最初の練習](#first-ag-drill) · [日本語マニュアル](docs/PLAYER_MANUAL.ja.md) · [Discord](https://discord.gg/5fwSewN33p)
 
-[VSAV_Trainingのfc2ブランチ](https://github.com/NBeing/VSAV_Training/tree/fc2)を基に拡張したフォークです。このREADMEの対象は **v11.7.36** です。
+[VSAV_Trainingのfc2ブランチ](https://github.com/NBeing/VSAV_Training/tree/fc2)を基に拡張したフォークです。このREADMEの対象は **v11.7.37** です。
 
 ## このトレーニングモードでできること
 
@@ -31,6 +31,7 @@ AGの成立やGCの入力受付には乱数が関わるため、一度成功し�
 ![サスカッチのショートダッシュ小Pに2回AGする。2回目は受付内に6回押し切り、AGも成立。PB CountとPB Statsが更新される](docs/images/pb_demo.gif)
 
 サスカッチのショートダッシュ小Pに2回AG。2回目は受付内に6回押し切り、AGも成立しています。押した位置と回数、成功率がすぐ画面に出ます。
+
 ## Windowsでの導入
 
 対象ゲームは **Vampire Savior - the lord of vampire（970519 Japan／`vsavj`）** です。
@@ -55,6 +56,7 @@ AGの成立やGCの入力受付には乱数が関わるため、一度成功し�
 配置先は、日本語を含まない短いパスを使用してください（空白は含んでも構いません）。既存環境を更新する場合は、先に[バックアップ](#更新とバックアップ)をしてください。
 
 <a id="first-ag-drill"></a>
+
 ## 最初の練習：サスカッチを相手にAG・GCを練習する
 
 サスカッチにショートダッシュ小Pをさせて、AG（アドバンシングガード）とGC（ガードキャンセル）を練習します。同梱パターンを使えば、動きを自分で作る前に練習を始められます。
@@ -77,6 +79,7 @@ AGの成立やGCの入力受付には乱数が関わるため、一度成功し�
 左：遅らせAGでも6回入力できたかを確認。右：GCの方向入力やボタンが、どこまで受け付けられたかを確認。各表示の読み方は[画面の見方](docs/PLAYER_MANUAL.ja.md#screen-map)へ。
 
 入力表示の読み方と、結果に応じた調整方法は、[AG練習](docs/PLAYER_MANUAL.ja.md#08-pb)と[GC練習](docs/PLAYER_MANUAL.ja.md#09-gc)を参照してください。
+
 ## 練習相手の動きを作る
 
 ダミーは、ガードした後・攻撃を受けた後・起き上がりなどのきっかけで、設定した動きを出します（[ダミーが動くしくみ](docs/PLAYER_MANUAL.ja.md#dummy-model)）。作り方は、必要に応じて次の順に広げるのがおすすめです。
@@ -86,6 +89,7 @@ AGの成立やGCの入力受付には乱数が関わるため、一度成功し�
 3. **複数の攻めを混ぜるならAction Patterns。** 作った動きに名前を付けて保存し、使う候補からランダムに出させます（[Action Patterns](docs/PLAYER_MANUAL.ja.md#07-patterns)）。
 
 単発の技を出させるだけなら、コマンドとボタンを指定する[Specified](docs/PLAYER_MANUAL.ja.md#dummy-guard-action)が手軽です。
+
 ## 攻めを調べる・技を測る
 
 | 目的 | 使う機能 |
@@ -101,6 +105,7 @@ AGの成立やGCの入力受付には乱数が関わるため、一度成功し�
 例：デミトリのジャンプ小Pをモリガンの起き上がりに重ね、リバーサル必殺技には着地してガードする詐欺飛び（[設定と確認手順](docs/PLAYER_MANUAL.ja.md#safe-jump-example)）。
 
 ほかにも、[空中ガード後の割り込み](docs/PLAYER_MANUAL.ja.md#air-guard-gaps)、[順押しの超必殺技](docs/PLAYER_MANUAL.ja.md#command-trainer)、[レバガチャ](docs/PLAYER_MANUAL.ja.md#grab-mashing)、[めくりのオプションセレクト](docs/PLAYER_MANUAL.ja.md#side-switch-os)などの練習に使えます。目的からの探し方は、マニュアルの[練習の選び方](docs/PLAYER_MANUAL.ja.md#01-purpose)を参照してください。
+
 ## なぜTick単位なのか
 
 Tickはゲームの内部フレームです。ターボ3では表示3フレームの間に4 Tick進むので、表示フレームで数えると、入力のタイミングも技の測定値もずれることがあります。本ツールは、この内部フレームに合わせてダミーの入力を制御します。
@@ -111,6 +116,7 @@ Tickはゲームの内部フレームです。ターボ3では表示3フレー�
 | ターボ3 | 表示3フレーム＝4 Tick |
 
 Action StepsとTick Dataなどの測定はTick単位、記録・再生は表示フレーム単位です。ダッシュ系の既存トレーナーなど、表示フレームで数える表示も残っています。どの表示がどちらの単位かは[マニュアル11.1](docs/PLAYER_MANUAL.ja.md#ticks-and-frames)の一覧を確認してください。
+
 ## マニュアル
 
 **[日本語プレイヤーマニュアル](docs/PLAYER_MANUAL.ja.md)** に、操作・設定・表示の読み方をまとめています。初めての方は、[3章のチュートリアル](docs/PLAYER_MANUAL.ja.md#sasquatch-ag-tutorial)から読み始めてください。
@@ -122,6 +128,7 @@ Action StepsとTick Dataなどの測定はTick単位、記録・再生は表示�
 ### 対応範囲
 
 このREADMEの導入手順はWindows向けです。Linux用の起動スクリプトも同梱していますが、Linux／macOSでは全機能の動作を確認できていません。Action Patternsの名前入力・ファイル選択はWindows向けの実装です。
+
 ## 更新とバックアップ
 
 FBNeoを終了する前に編集内容を保存し、次のファイルをバックアップしてください。
@@ -133,7 +140,8 @@ FBNeoを終了する前に編集内容を保存し、次のファイルをバッ
 
 設定ファイルは、`scripts`の外にある`training_data`フォルダーに置かれます。`training_data`を使う版を最初に起動すると、既存の`scripts/training_settings.json`が自動でそこへコピーされます。元のファイルは控えとしてその場に残りますが、以後は更新されません。記録は引き続き`scripts/macro`にあるため、両方をバックアップしてください。
 
-更新はトレーニング専用の複製先へ行います。配布物に記録ファイルが含まれる場合があるため、自分の記録を不用意に上書きしないでください。更新後はFBNeoを完全に再起動し、`Video > Runahead`で`Disabled`が選ばれていることを確認します。
+更新はトレーニング専用の複製先へ行います。配布物にも`slot_1.mis`〜`slot_5.mis`が入っていて自分の記録と置き換わるため、新版を配置した後に、バックアップした`scripts/macro`を上書きで戻してください。その後、FBNeoを完全に再起動し、`Video > Runahead`で`Disabled`が選ばれていることを確認します。
+
 ## 変更履歴・不具合報告
 
 - [日本語リリースノート](docs/RELEASE_NOTES.ja.md)（冒頭に最近の主な追加機能のまとめがあります）
@@ -142,6 +150,7 @@ FBNeoを終了する前に編集内容を保存し、次のファイルをバッ
 - [Discord](https://discord.gg/5fwSewN33p)：質問・不具合の報告・要望はこちらでも受け付けています
 
 不具合を報告する際は、バージョン、P1／P2キャラクター、左右配置、設定画面のスクリーンショット、再現手順を添えてください。`Video > Runahead`で`Disabled`を確認し、赤いRunaheadの警告が出た場合はその旨も添えてください。
+
 ## フォーク元・クレジット
 
 本プロジェクトは、[VSAV_Trainingのfc2ブランチ](https://github.com/NBeing/VSAV_Training/tree/fc2)を基にしています。フォーク元にも記録・反撃設定・AGカウンター・GC受付表示があります。本ツールはそれらを土台に、動作再現の精度と振り返りの詳しさを拡張しています。[機能比較](docs/PLAYER_MANUAL.ja.md#fork-comparison)も参照してください。基盤となるトレーニングモードと、各スクリプトを作成・改善してきた貢献者、VSAVコミュニティに感謝します。

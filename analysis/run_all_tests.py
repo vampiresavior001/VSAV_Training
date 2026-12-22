@@ -25,14 +25,23 @@ A test that says neither is a FAILURE, not a guess. Guessing is how the old
 loop in the chat hid a broken test behind a fallback: it tried scripts/, then
 the root, and reported "ok" when either happened to work.
 
+SKIPPED IS NOT FAILED. The disassembly under analysis/mame_code is ROM material
+and never leaves the developer's machine, and a few tests shell out to cmd. In
+a copy without those, such a test is skipped and the reason printed - it says
+nothing about the scripts either way. On the development machine the count of
+skipped tests must be 0.
+
 Usage (from the fbneo repo root):
     python analysis/run_all_tests.py [-v]
 """
 import glob
 import os
+import re
 import shutil
 import subprocess
 import sys
+
+import check_lua_scope
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS = os.path.join(ROOT, "scripts")
@@ -63,6 +72,20 @@ def where(path):
     return None
 
 
+def missing(path):
+    """What this test needs and this machine does not have, or None."""
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        text = fh.read()
+    # Read off the test itself: the file it opens, the command it runs.
+    for name in re.findall(r'"\.\./analysis/(mame_code/\w+\.txt)"', text):
+        if not os.path.isfile(os.path.join(ROOT, "analysis", name)):
+            return "ROM の資料 analysis/%s が無い" % name
+    if os.name != "nt" and re.search(r"\[\[dir /b|^-- Needs Windows", text,
+                                     re.M):
+        return "Windows のコマンドを使う"
+    return None
+
+
 def main():
     verbose = "-v" in sys.argv
     # RESOLVED ONCE, NOT LEFT TO THE SHELL. CreateProcess does not search PATH
@@ -77,12 +100,16 @@ def main():
         print("テストが 1 本も見つからない - 置き場所が変わった?")
         return 1
 
-    undeclared, failed, passed = [], [], 0
+    undeclared, failed, skipped, passed = [], [], [], 0
     for path in tests:
         name = os.path.basename(path)[:-4]
         cwd = where(path)
         if cwd is None:
             undeclared.append(name)
+            continue
+        lack = missing(path)
+        if lack is not None:
+            skipped.append((name, lack))
             continue
         rel = os.path.relpath(path, cwd).replace(os.sep, "/")
         r = subprocess.run([lua, rel], cwd=cwd,
@@ -102,6 +129,12 @@ def main():
         for l in tail:
             print("    " + l)
 
+    if skipped:
+        print("=" * 62)
+        print("スキップ %d 本 (失敗ではない):" % len(skipped))
+        for n, lack in skipped:
+            print("    %s: %s" % (n, lack))
+
     if undeclared:
         print("=" * 62)
         print("走らせ方が宣言されていないテスト %d 本:" % len(undeclared))
@@ -112,10 +145,20 @@ def main():
         print("    --   cd C:/fightcaVSAV-Debug/emulator/fbneo && "
               "lua5.1 analysis/<name>.lua")
 
+    # Not a .lua test, so discover() does not find it. Run here for the same
+    # reason the list above is gone: by hand, nobody was running it.
+    scanned, unset = check_lua_scope.check()
+    if unset:
+        print("=" * 62)
+        print("NG  check_lua_scope.py (%d 本を検査)" % scanned)
+        for p in unset:
+            print("    " + p)
+
     print("=" * 62)
-    print("見つけた %d 本 / 通過 %d / NG %d / 宣言なし %d"
-          % (len(tests), passed, len(failed), len(undeclared)))
-    return 0 if (not failed and not undeclared) else 1
+    print("見つけた %d 本 / 通過 %d / NG %d / スキップ %d / 宣言なし %d / "
+          "未定義の名前 %d" % (len(tests), passed, len(failed), len(skipped),
+                              len(undeclared), len(unset)))
+    return 0 if (not failed and not undeclared and not unset) else 1
 
 
 if __name__ == "__main__":

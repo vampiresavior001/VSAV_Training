@@ -47,7 +47,7 @@ Library は**別の親**として足す。そこへ入るのは利用者が選�
 ```
 REVERSAL ACTION PATTERNS: Sasquatch
 >  [x] 01  anti-Bishamon rushdown                >
-   [ ] 02  vs Kai  meaty setup                   >
+   [ ] 02  vs Rival  meaty setup                 >
    [x] 03  wakeup DP bait                        >
 
    New                                           >

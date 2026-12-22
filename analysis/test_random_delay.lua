@@ -278,7 +278,8 @@ eq("先にパターンを選ぶ", pp ~= nil, true)
 eq("1 歩目の Random Delay を Random Start Wait に足す", dr ~= nil and pp ~= nil and pp < dr, true)
 eq("合計 0 なら今どおりアームへ", zero ~= nil and dr ~= nil and dr < zero, true)
 local esrc = slurp("actionSequenceEditor.lua")
-eq("import が Random Delay を運ぶ", esrc:find("steps[j].random_delay = _rd", 1, true) ~= nil, true)
+-- What import does with the value is called, not searched for:
+-- test_pattern_import_check.lua [2].
 eq("エディタの上限は 60", esrc:find("local RANDOM_DELAY_MAX = 60", 1, true) ~= nil, true)
 eq("runner の上限も 60", R.RANDOM_DELAY_MAX, 60)
 

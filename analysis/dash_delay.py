@@ -64,7 +64,8 @@ def main():
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
     show = '--ticks' in sys.argv
     log_dir = args[0] if args else \
-        r"C:\fightcade\emulator\fbneo\scripts\reversal_logs"
+        os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                     "scripts", "reversal_logs")
     paths = sorted(glob.glob(os.path.join(log_dir, "kd_*.json")))
     if not paths:
         print("kd_*.json ga nai:", log_dir)

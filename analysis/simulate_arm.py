@@ -301,7 +301,8 @@ def spans(paths):
 
 def main():
     log_dir = sys.argv[1] if len(sys.argv) > 1 else \
-        r"C:\fightcade\emulator\fbneo\scripts\reversal_logs"
+        os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                     "scripts", "reversal_logs")
     paths = sorted(glob.glob(os.path.join(log_dir, "kd_*.json")))
     if not paths:
         print("kd_*.json が無い:", log_dir)

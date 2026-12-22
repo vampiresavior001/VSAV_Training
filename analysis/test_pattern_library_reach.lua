@@ -447,22 +447,22 @@ eq("項目の画面へ戻る",
 print("")
 print("[19] Export this Pattern - 名前は提案にだけ乗る。使えない文字は落ちる")
 xfer_answer = "CANCELLED"
-open({ { name="vs Kai (DP)!", use=true, steps=one_step() } })
+open({ { name="vs Rival (DP)!", use=true, steps=one_step() } })
 tap("LP")
 xfer_calls = 0
 goto_row("Export this Pattern") tap("LP") draw() E.registerBefore()
 eq("使えない文字が落ちた",
-   xfer_suggest, "vsav_action_pattern(Morrigan-vs Kai DP).json")
+   xfer_suggest, "vsav_action_pattern(Morrigan-vs Rival DP).json")
 -- クラムは生の名前のまま。提案名に落とされた文字は画面の名前ではない。
 eq("画面の名前はそのまま",
-   title_of():find("vs Kai (DP)!", 1, true) ~= nil, true)
+   title_of():find("vs Rival (DP)!", 1, true) ~= nil, true)
 local _, rows19 = draw()
 eq("キャンセルと出る",
    table.concat(rows19, " "):find("CANCELLED", 1, true) ~= nil, true)
 eq("1 本とも増えていない", #items(), 1)
 tap("LP")
 eq("項目の画面へ戻る",
-   title_of(), "REVERSAL ACTION PATTERNS: Morrigan  >  01  vs Kai (DP)!")
+   title_of(), "REVERSAL ACTION PATTERNS: Morrigan  >  01  vs Rival (DP)!")
 
 print("")
 print("[20] Export this Pattern - 読めなかった理由が出る")
