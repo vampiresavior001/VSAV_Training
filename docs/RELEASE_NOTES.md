@@ -20,7 +20,7 @@ See each release for details. Features are listed by their current menu names.
 
 ## v11.7.38
 
-**Affected:** players who use recordings
+**Affected:** players who use recordings  
 **Settings change:** none (when updating from v11.7.37 or earlier, follow the steps below)
 
 Your recordings now survive updates. They are saved outside `scripts`, the
@@ -68,7 +68,7 @@ folder an update replaces.
 
 ## v11.7.37
 
-**Affected:** players who exchange Action Patterns files, and players who use recordings
+**Affected:** players who exchange Action Patterns files, and players who use recordings  
 **Settings change:** none
 
 Pattern files from other people are now safer to import, and a damaged

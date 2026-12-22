@@ -7,6 +7,8 @@
 --
 --   lua5.1 analysis/test_recording_store.lua
 --
+-- Needs Windows: cmd.exe makes and removes the temporary folders.
+--
 --   [1] the first start copies every slot and quick recording byte for byte and
 --       leaves scripts\macro as it was; work files are not copied
 --   [2] a second start copies nothing; scripts\ replaced by an update changes
