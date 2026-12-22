@@ -52,7 +52,7 @@ local function fake_handle(name, mode)
 	local buf = {}
 	return {
 		read = function(_, _fmt) return files[name] end,
-		write = function(_, s) buf[#buf + 1] = s end,
+		write = function(_, s) buf[#buf + 1] = s return true end,
 		close = function() if mode == "w" then files[name] = table.concat(buf) end end,
 	}
 end
@@ -89,7 +89,8 @@ globals = {
 dofile("macro-options.lua")
 dofile("macro-modules.lua")
 dofile("macro.lua")
-path = FAKE
+recording_store = dofile("recordingStore.lua")
+recording_store.start(nil, FAKE)
 macroLuaModule.registerStart()
 local function api() globals.macroLua = macroLuaModule.registerBefore() ; return globals.macroLua end
 api()

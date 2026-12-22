@@ -76,7 +76,7 @@ local function fake_handle(name, mode)
 	local buf = {}
 	return {
 		read = function(_, _fmt) return files[name] end,
-		write = function(_, s) buf[#buf + 1] = s end,
+		write = function(_, s) buf[#buf + 1] = s return true end,
 		close = function() if mode == "w" then files[name] = table.concat(buf) end end,
 	}
 end
@@ -115,7 +115,8 @@ globals = {
 dofile("macro-options.lua")
 dofile("macro-modules.lua")
 dofile("macro.lua")
-path = FAKE   -- after macro-options.lua: where macro.lua reads and writes
+recording_store = dofile("recordingStore.lua")
+recording_store.start(nil, FAKE)   -- where macro.lua reads and writes
 macroLuaModule.registerStart()
 local function api() globals.macroLua = macroLuaModule.registerBefore() ; return globals.macroLua end
 api()
@@ -309,14 +310,14 @@ do
 	fresh()
 	files[FAKE .. "Felicia/slot_1.mis"] = "# p2facing 0\n# startpos 1 1 1 1\n\nL,L,L\n"
 	local read = {}
-	local inp = io.input
-	io.input = function(name) read[#read + 1] = name ; return inp(name) end
+	local rd = recording_store.read
+	recording_store.read = function(name) read[#read + 1] = name ; return rd(name) end
 	api().play_quick()
 	api().playcontrol(true)          -- stop
 	api().playcontrol(true)          -- start again: the menu's slot
-	io.input = inp
-	eq("最初は Quick のファイル", read[1], QFILE)
-	eq("  止めた後はメニューのスロット", read[#read], FAKE .. "Felicia/slot_1.mis")
+	recording_store.read = rd
+	eq("最初は Quick のファイル", read[1], "Felicia/quick_recording.mis")
+	eq("  止めた後はメニューのスロット", read[#read], "Felicia/slot_1.mis")
 	api().stop_all_playback()
 end
 

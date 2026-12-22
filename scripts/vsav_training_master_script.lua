@@ -52,6 +52,14 @@ training_settings_store.set_master_source((function()
 	local ok, info = pcall(function() return debug.getinfo(1, "S") end)
 	return ok and info and info.source or nil
 end)())
+-- The recordings live in training_data\macro\ (recordingStore.lua): copied over
+-- from scripts\macro once, here, before anything reads one. macro.lua and
+-- recordingWizard.lua reach it through this global.
+recording_store          = require './scripts/recordingStore'
+do
+	local lines = recording_store.start(training_settings_store.paths().dir, path)
+	if lines ~= nil then training_settings_store.report(lines) end
+end
 training_settings        = configModule.default_training_settings
 Rx                       = require "./scripts/rx-lua/rx"
 local inpHistoryModule   = require"./scripts/inputHistory"

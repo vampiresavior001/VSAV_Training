@@ -97,7 +97,8 @@ function M.finish()
 	to_side("P1")
 	local ok, n = mac.finish_quick_recording()
 	if not ok then
-		say("Quick Recording: no input, not saved")
+		say(n == "write" and "Quick Recording: could not write the file, not saved"
+			or "Quick Recording: no input, not saved")
 		return false
 	end
 	-- COIN SAVES TO = PLAYBACK SLOT (user, 2026-10-21, from a player's request:

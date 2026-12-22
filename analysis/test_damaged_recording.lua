@@ -62,7 +62,8 @@ globals = {
 dofile("macro-options.lua")
 dofile("macro-modules.lua")
 dofile("macro.lua")
-path = FAKE
+recording_store = dofile("recordingStore.lua")
+recording_store.start(nil, FAKE)
 macroLuaModule.registerStart()
 local said = {}
 local real_print = print
@@ -73,8 +74,7 @@ api()
 local function play(text, name)
 	name = name or "slot_1.mis"
 	globals.dummy.recording_slot = name
-	-- The slash is macro.lua's own, for the character folder that is off here.
-	files[FAKE .. "/" .. name] = text
+	files[FAKE .. name] = text
 	said = {}
 	print = function(...)
 		local t = { ... }

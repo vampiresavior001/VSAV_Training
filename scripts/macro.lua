@@ -587,14 +587,14 @@ end
 
 local function preparse(macro)
 
-	local file = path:gsub("\\", "/") .. macro
-	if not io.open(file, "r") then
-		print("Error: unable to open '" .. file .. "'")
+	-- Where recordings are kept: recordingStore.lua (training_data\macro first,
+	-- then the samples in scripts\macro). Every read and write here goes there.
+	local text = recording_store.read(macro)
+	if text == nil then
+		print("Error: unable to open '" .. recording_store.read_path(macro) .. "'")
 		return
 	end
-	local file = io.input(file)
-	local m = "\n" .. file:read("*a") .. "\n" --Open and read the file.
-	file:close() --Close the file.
+	local m = "\n" .. text .. "\n"
 
 	-- Read before the "#" lines are stripped below. nil for files written
 	-- before the header carried it, which playback treats as "recorded from
@@ -870,10 +870,10 @@ local function finalize(t, override_name)
 	-- wizard's temporary file instead of the configured slot.
 	if override_name then filename = override_name end
 
-	local file = io.output(path:gsub("\\", "/") .. filename)
-	file:write(text) --Write to file.
-	file:close() --Close the file.
+	-- false: it could not be written, which the store has printed.
+	if not recording_store.write(filename, text) then return false end
 	print("Recorded", recframe, "frames to", filename .. ".") print()
+	return true
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -957,9 +957,7 @@ local function dumpinputstream()
 	end
 	local filename = globals.dummy.recording_slot:gsub("%....$", "")
 	filename = filename .. "-inputstream.txt"
-	local file = io.output(path:gsub("\\", "/") .. filename)
-	file:write(dump) --Write to file.
-	file:close() --Close the file.
+	if not recording_store.write(filename, dump) then return end
 	print("Converted " .. globals.dummy.recording_slot .. " to " .. filename .. " (" .. macrosize .. " frames)") print()
 	return true
 end
@@ -1091,7 +1089,7 @@ function stop_temporary_recording()
 		return false
 	end
 	recframe = last
-	finalize(recinputstream, WIZARD_TEMP_NAME)
+	if not finalize(recinputstream, WIZARD_TEMP_NAME) then return false, "write" end
 	return true
 end
 
@@ -1189,7 +1187,7 @@ local function quick_frame()
 end
 
 -- Ends the take. true and the frames written; false and "empty" when nothing
--- was played (the old file stays).
+-- was played (the old file stays), false and "write" when it could not be saved.
 function finish_quick_recording()
 	if not recording or quick_rec == nil then return false, "not recording" end
 	local q = quick_rec
@@ -1217,7 +1215,7 @@ function finish_quick_recording()
 		if q.facing ~= nil then rec_facing_at_start = q.facing end
 	end
 	local n = recframe
-	finalize(recinputstream, quick_file())
+	if not finalize(recinputstream, quick_file()) then return false, "write" end
 	return true, n
 end
 
@@ -1235,10 +1233,7 @@ end
 function quick_recording_active() return quick_rec ~= nil end
 
 function quick_file_exists()
-	local f = io.open(path:gsub("\\", "/") .. quick_file(), "r")
-	if f == nil then return false end
-	f:close()
-	return true
+	return recording_store.exists(quick_file())
 end
 
 -- Plays the quick take, through the same start as Volume Down: Looped
@@ -1311,18 +1306,13 @@ end
 -- Copies the quick take into a numbered slot for this dummy (1 to 5, picked on
 -- the menu row; none: the menu's Playback Slot) - the only way it reaches one.
 function copy_quick_to_slot(n)
-	local src = io.open(path:gsub("\\", "/") .. quick_file(), "r")
-	if src == nil then return false, "no quick recording" end
-	local text = src:read("*a")
-	src:close()
+	local text = recording_store.read(quick_file())
+	if text == nil then return false, "no quick recording" end
 	local dir = ""
 	if globals.options.use_character_specific_slots then dir = globals.dummy.p2_char end
 	local slot = (type(n) == "number" and n >= 1 and n <= 5) and ("slot_" .. n .. ".mis") or globals.dummy.recording_slot
 	local name = dir .. "/" .. slot
-	local dst = io.open(path:gsub("\\", "/") .. name, "w")
-	if dst == nil then return false, "cannot write " .. name end
-	dst:write(text)
-	dst:close()
+	if not recording_store.write(name, text) then return false, "cannot write " .. name end
 	return true, name
 end
 

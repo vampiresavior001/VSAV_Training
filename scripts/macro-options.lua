@@ -43,7 +43,8 @@ use_last_recording = true
 -- you can load a saved recording by renaming this playbackfile to the macro file that you created (e.g. by renaming last_recording.mis in the instruction above)
 playbackfile = "last_recording.mis"
 
--- where the macro scripts are saved to and loaded from
+-- the recordings the download carries. Yours are saved to training_data\macro
+-- (recordingStore.lua); one that is not there is read from here
 path = ".\\macro\\"
 
 --------------------------------------------------------------------------------

@@ -319,6 +319,11 @@ function M.save(settings)
 	return true
 end
 
+-- Lines another file in training_data\ has to show (recordingStore.lua's copy).
+function M.report(lines)
+	say(lines, load_lines)
+end
+
 -- The lines on screen, or nil.
 function M.error_lines()
 	local out = {}

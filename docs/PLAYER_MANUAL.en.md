@@ -6,7 +6,7 @@ This guide explains how to use VSAV_Training, a Vampire Savior training mode for
 
 This guide uses **PB (Push Block)**, matching the English UI. Menu options are shown by their on-screen names, such as `Show PB Counter`.
 
-For **v11.7.37 / Fightcade 2's FBNeo / Japanese `vsavj` (970519 Japan)**. Installation instructions are for Windows. Unless stated otherwise, you control P1 and the dummy is P2.
+For **v11.7.38 / Fightcade 2's FBNeo / Japanese `vsavj` (970519 Japan)**. Installation instructions are for Windows. Unless stated otherwise, you control P1 and the dummy is P2.
 
 [New here? Start with installation](#02-install) · [Practice defense: PB / GC](#sasquatch-pb-tutorial) · [Test offense: wake-up pressure](#wakeup-pressure-drill) · [Scope and verification](#verification-scope)
 
@@ -1873,15 +1873,19 @@ These options show values straight from the game.
 | Content to preserve | Location or method |
 |---|---|
 | Settings, Action Steps and Action Patterns | `training_data/training_settings.json` |
-| Character-specific recordings | `scripts/macro/<character name>/slot_1.mis` through `slot_5.mis` |
-| Shared recordings | `scripts/macro/slot_1.mis` through `slot_5.mis` |
-| Takes recorded with Coin ([5.1](#quick-recording)) | `scripts/macro/<character name>/quick_recording.mis` (one per character) |
-| Last recording and other recording data | Under `scripts/macro`; back up the entire folder |
+| Character-specific recordings | `training_data/macro/<character name>/slot_1.mis` through `slot_5.mis` |
+| Shared recordings | `training_data/macro/slot_1.mis` through `slot_5.mis` |
+| Takes recorded with Coin ([5.1](#quick-recording)) | `training_data/macro/<character name>/quick_recording.mis` (one per character) |
 | Patterns to share | Files created with Action Patterns Export |
 
 General settings are saved when you close the menu. Action Steps edits are separate: **you must select Save for them to be included**.
 
-**The settings file is in `training_data`, outside `scripts`.** When you first start a version that uses `training_data`, an existing `scripts/training_settings.json` is copied there automatically. If both exist, the one in `training_data` is used. The old file stays where it was as a copy and is no longer updated. Recordings are still in `scripts/macro`; `training_data` alone is not a full backup.
+**Your settings and recordings are both in `training_data`, outside `scripts`.** It is the only folder you need to back up.
+
+When you first start a version that uses `training_data`, an existing `scripts/training_settings.json` is copied there automatically. If both exist, the one in `training_data` is used. The old file stays where it was as a copy and is no longer updated.
+
+<a id="recordings-move"></a>
+Up to v11.7.37, recordings were in `scripts/macro`. When you first start v11.7.38 or later, the recordings in `scripts/macro` are copied to `training_data/macro`, once. The old files stay where they were and are no longer updated. For a recording that is not in `training_data/macro`, the sample from the download in `scripts/macro` is used. Only `slot_1.mis` to `slot_5.mis` and `quick_recording.mis` are copied; back up files you saved under other names yourself.
 
 If a settings file cannot be read, a red message at the top of the screen shows its path. Nothing is saved until FBNeo is restarted, and the file is not overwritten. Fix or move that file, then restart.
 
@@ -1889,10 +1893,12 @@ To update:
 
 1. Save any Action Steps edits, then close the training menu.
 2. Close FBNeo.
-3. Copy the `training_data` folder and the entire `scripts/macro` folder elsewhere. When updating from a version that kept the settings in `scripts/training_settings.json`, copy that file too.
-4. Install the update in the separate training copy. The download includes its own `slot_1.mis` to `slot_5.mis`, so this replaces your recordings in `Slot 1` to `Slot 5`.
-5. Copy the `scripts/macro` folder you saved in step 3 back over the new `scripts/macro`.
+3. Copy the `training_data` folder elsewhere. When updating from v11.7.37 or earlier, copy the entire `scripts/macro` folder too. When updating from a version that kept the settings in `scripts/training_settings.json`, copy that file too.
+4. Install the update in the separate training copy.
+5. **Only when updating from v11.7.37 or earlier:** before starting FBNeo, copy the `scripts/macro` folder you saved in step 3 back over the new `scripts/macro`. The download includes its own `slot_1.mis` to `slot_5.mis`, which replaced your recordings in step 4.
 6. Restart from the copied batch file and confirm that `Disabled` is selected under `Video > Runahead` and that your settings and recordings remain.
+
+If you started FBNeo before step 5, the samples from the download were copied to `training_data/macro`. Close FBNeo and copy the contents of the `scripts/macro` folder you saved in step 3 over `training_data/macro`.
 
 When resetting settings for diagnosis, move the JSON aside instead of deleting it. It contains your Steps and Patterns too. To share patterns, use Export so you can send the patterns without sharing your entire settings file.
 
@@ -1917,6 +1923,7 @@ When resetting settings for diagnosis, move the JSON aside instead of deleting i
 | Auto does not produce the expected move | `Not Measured`, direction/button, charge and air-action restrictions. Steps cannot force the game to accept an input it rejects |
 | Recording will not start | Release all inputs once in the wizard; check `Ready`, `Held` and P2 mappings |
 | Recording will not finish | It needs about two seconds with no input after the dummy's action has finished |
+| Recordings went back to the samples after an update | Whether FBNeo was started before your recordings were copied back. Restore them as described after the steps in [Section 13](#recordings-move) |
 | Recording cannot be found | Character-specific slots, selected character, Playback Slot and random candidates. Play a Coin recording with `Play Quick Recording`; put it in a slot with `Copy to Slot` |
 | You want Coin only to switch control to P2 | `Recording > Quick Recording = no`. With `no`, stop recording playback first |
 | `Volume Up` does not start recording | From v11.7.28, `Volume Up` saves and restores the state. Record with `P1 Coin` or Recording Wizard ([Section 5](#05-recording)) |
@@ -1961,7 +1968,7 @@ For reports, include version, P1/P2 characters, which character is on each side,
 - Documentation updated: 2026-12-22. This does not include running the procedures in an emulator.
 - Upstream comparison: [`fc2`, 92980a5](https://github.com/NBeing/VSAV_Training/tree/92980a561a10f81fdaf7c8e8b4e4b956bd1316c6). Earliest-input limitations and existing trainers were checked in [upstream menu.lua](https://github.com/NBeing/VSAV_Training/blob/92980a561a10f81fdaf7c8e8b4e4b956bd1316c6/scripts/menu.lua), and input delivery in [upstream controller.lua](https://github.com/NBeing/VSAV_Training/blob/92980a561a10f81fdaf7c8e8b4e4b956bd1316c6/scripts/controller.lua).
 - The comparison covers source-level features and control methods. An emulator A/B comparison and execution of the infinite-combo definitions were not performed while preparing this manual. The infinite-combo examples reflect use cases supplied by the developer.
-- Fork version: v11.7.37. On 2026-12-22 the labels used in this manual were checked against the target version's scripts. First checked at [351e310 (v11.7.16)](https://github.com/vampiresavior001/VSAV_Training/tree/351e31034a3e4eb067e60c4f74f17ec59277ca20).
+- Fork version: v11.7.38. On 2026-12-22 the labels used in this manual were checked against the target version's scripts. First checked at [351e310 (v11.7.16)](https://github.com/vampiresavior001/VSAV_Training/tree/351e31034a3e4eb067e60c4f74f17ec59277ca20).
 - [English README](../README.md) / [English release notes](RELEASE_NOTES.md).
 - Menus/settings: [menu.lua](../scripts/menu.lua), [config.lua](../scripts/config.lua).
 - Controls: [controller.lua](../scripts/controller.lua), [position.lua](../scripts/position.lua).

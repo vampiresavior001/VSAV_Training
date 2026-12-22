@@ -130,11 +130,6 @@ local function macro()
 	return globals and globals.macroLua or nil
 end
 
-local function macro_path()
-	local p = path or ".\\macro\\"
-	return (p:gsub("\\", "/"))
-end
-
 local function char_prefix()
 	local o = globals and globals.options
 	if o and o.use_character_specific_slots and globals.dummy and globals.dummy.p2_char then
@@ -143,8 +138,9 @@ local function char_prefix()
 	return ""
 end
 
+-- The slot's name for recordingStore.lua, which knows the folder.
 local function slot_file(slot)
-	return macro_path() .. char_prefix() .. "/slot_" .. slot .. ".mis"
+	return char_prefix() .. "/slot_" .. slot .. ".mis"
 end
 
 -- When the slot was recorded, taken from the header finalize() writes:
@@ -166,11 +162,9 @@ local function to_24h(stamp)
 end
 
 local function slot_stamp(slot)
-	local f = io.open(slot_file(slot), "r")
-	if f == nil then return "Empty" end
-	local first = f:read("*l")
-	f:close()
-	local body = first ~= nil and first:match("^#%s*(.-)%s*$") or nil
+	local text = recording_store.read(slot_file(slot))
+	if text == nil then return "Empty" end
+	local body = text:match("^[^\n]*"):match("^#%s*(.-)%s*$")
 	if body == nil or body == "" then return "Saved" end
 	return to_24h(body:match("^%a[%w_]*%s+(.+)$") or body)
 end
@@ -354,16 +348,9 @@ local function commit_slot(slot)
 	local ml = macro()
 	local st = ml ~= nil and ml.get_recording_status ~= nil and ml.get_recording_status() or nil
 	local temp_name = (st ~= nil and st.temp_name) or "wizard_temp.mis"
-	local fin = io.open(macro_path() .. temp_name, "rb")
-	if fin == nil then return false end
-	local data = fin:read("*a")
-	fin:close()
+	local data = recording_store.read(temp_name)
 	if data == nil or data == "" then return false end
-	local fout = io.open(slot_file(slot), "wb")
-	if fout == nil then return false end
-	fout:write(data)
-	fout:close()
-	return true
+	return (recording_store.write(slot_file(slot), data))
 end
 
 -- The wizard owns the inputs until the recording can legitimately begin.
@@ -700,8 +687,13 @@ local function guiRegister()
 
 	elseif state == "FINALIZING" then
 		local ml = macro()
-		local ok = ml ~= nil and ml.stop_temporary_recording ~= nil and ml.stop_temporary_recording()
-		if not ok then cleanup("empty") return end
+		local ok, why = false, nil
+		if ml ~= nil and ml.stop_temporary_recording ~= nil then ok, why = ml.stop_temporary_recording() end
+		if not ok then
+			saved_slot = chosen_slot
+			cleanup(why == "write" and "write_failed" or "empty")
+			return
+		end
 		-- Recording is over: give the pad back to P1 and put both characters
 		-- back where they started, so the check that follows plays out from
 		-- the spacing it was recorded at, with the user watching from P1.

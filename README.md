@@ -18,7 +18,7 @@ New users can start immediately with the included Sasquatch PB and GC drill.
 
 **[Download the latest release](https://github.com/vampiresavior001/VSAV_Training/releases/latest)** · [Installation](#windows-installation) · [First drill](#first-pb-drill) · [English manual](docs/PLAYER_MANUAL.en.md) · [Discord](https://discord.gg/5fwSewN33p)
 
-This fork extends [VSAV_Training's fc2 branch](https://github.com/NBeing/VSAV_Training/tree/fc2). This README covers **v11.7.37**.
+This fork extends [VSAV_Training's fc2 branch](https://github.com/NBeing/VSAV_Training/tree/fc2). This README covers **v11.7.38**.
 
 ## What this training mode does
 
@@ -132,16 +132,18 @@ These installation instructions target Windows. Linux launch scripts are include
 
 ## Updates and backups
 
-Save your edits before closing FBNeo, then back up:
+Save your edits before closing FBNeo, then back up the `training_data` folder:
 
 | Content | Location |
 |---|---|
 | Settings, Action Steps and Action Patterns | `training_data/training_settings.json` |
-| Recordings | Entire `scripts/macro` folder |
+| Recordings | Entire `training_data/macro` folder |
 
-The settings file is in the `training_data` folder, outside `scripts`. When you first start a version that uses `training_data`, an existing `scripts/training_settings.json` is copied there automatically. The old file stays where it was as a copy and is no longer updated. Recordings are still in `scripts/macro`, so back up both.
+Your settings and recordings are in the `training_data` folder, outside `scripts`. When you first start a version that uses `training_data`, an existing `scripts/training_settings.json` is copied there automatically. The old file stays where it was as a copy and is no longer updated.
 
-Update the separate training installation. The download includes its own `slot_1.mis` to `slot_5.mis`, which replace your recordings, so copy your backed-up `scripts/macro` folder back over the new one after installing. Then fully restart FBNeo and confirm that `Disabled` is selected under `Video > Runahead`.
+**When updating from v11.7.37 or earlier**, your recordings are in `scripts/macro`, so back up that folder too. The download includes its own `slot_1.mis` to `slot_5.mis`, which replace your recordings: after installing, and **before starting FBNeo**, copy your `scripts/macro` folder back over the new one. The first start copies the recordings to `training_data/macro`, once. If you started FBNeo too early, see [Section 13](docs/PLAYER_MANUAL.en.md#13-save) of the manual.
+
+Update the separate training installation. Then fully restart FBNeo and confirm that `Disabled` is selected under `Video > Runahead`.
 
 ## Release history and reports
 

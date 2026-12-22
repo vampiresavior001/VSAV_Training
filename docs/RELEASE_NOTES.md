@@ -18,6 +18,54 @@ See each release for details. Features are listed by their current menu names.
 
 ---
 
+## v11.7.38
+
+**Affected:** players who use recordings
+**Settings change:** none (when updating from v11.7.37 or earlier, follow the steps below)
+
+Your recordings now survive updates. They are saved outside `scripts`, the
+folder an update replaces.
+
+### Important: updating from v11.7.37 or earlier
+
+1. Before updating, copy the `training_data` and `scripts/macro` folders elsewhere
+2. Install the new version's files
+3. **Before starting FBNeo**, copy your saved `scripts/macro` back over the new `scripts/macro`
+4. Start FBNeo. Your recordings are copied to their new place automatically
+
+- If you start FBNeo before step 3, the samples from the download are copied
+  instead. In that case, close FBNeo and copy the contents of your saved
+  `scripts/macro` over `training_data/macro`
+- This is needed only this once. For later updates, backing up `training_data`
+  is enough
+
+### Change: recordings are now in training_data/macro
+
+- Recordings were in `scripts/macro`, and every update replaced them with the
+  `slot_1.mis` to `slot_5.mis` that come with the download
+- They are now saved in `training_data/macro`. The first start copies
+  `Slot 1` to `Slot 5` and the Coin recordings from `scripts/macro`, once. The
+  old files are not deleted
+- For a recording that is not in the new place, the sample in `scripts/macro`
+  is played as before
+- The recording format and the controls are unchanged
+- Verified in-game (87 recordings moved; saving with Coin and with Recording
+  Wizard)
+
+### Fix: the script stopped when a recording could not be saved
+
+- Recording with a dummy that had no folder for its recordings, such as Dark
+  Gallon, stopped the whole script with an error on saving. The folder is now
+  created automatically
+- When a file cannot be written, the screen says so and the script goes on
+
+### Manual
+
+- Where recordings are saved, what to back up and the update steps now match
+  the new place (Sections 13 and 14, and the README)
+
+---
+
 ## v11.7.37
 
 **Affected:** players who exchange Action Patterns files, and players who use recordings

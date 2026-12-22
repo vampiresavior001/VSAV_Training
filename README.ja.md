@@ -18,7 +18,7 @@ VSAV_Trainingは、『ヴァンパイア セイヴァー』向けのFightcade 2�
 
 **[ダウンロード（最新版）](https://github.com/vampiresavior001/VSAV_Training/releases/latest)** · [導入](#windowsでの導入) · [最初の練習](#first-ag-drill) · [日本語マニュアル](docs/PLAYER_MANUAL.ja.md) · [Discord](https://discord.gg/5fwSewN33p)
 
-[VSAV_Trainingのfc2ブランチ](https://github.com/NBeing/VSAV_Training/tree/fc2)を基に拡張したフォークです。このREADMEの対象は **v11.7.37** です。
+[VSAV_Trainingのfc2ブランチ](https://github.com/NBeing/VSAV_Training/tree/fc2)を基に拡張したフォークです。このREADMEの対象は **v11.7.38** です。
 
 ## このトレーニングモードでできること
 
@@ -131,16 +131,18 @@ Action StepsとTick Dataなどの測定はTick単位、記録・再生は表示�
 
 ## 更新とバックアップ
 
-FBNeoを終了する前に編集内容を保存し、次のファイルをバックアップしてください。
+FBNeoを終了する前に編集内容を保存し、`training_data`フォルダーをバックアップしてください。
 
 | 内容 | 保存先 |
 |---|---|
 | 設定・Action Steps・Action Patterns | `training_data/training_settings.json` |
-| 記録 | `scripts/macro`フォルダー全体 |
+| 記録 | `training_data/macro`フォルダー全体 |
 
-設定ファイルは、`scripts`の外にある`training_data`フォルダーに置かれます。`training_data`を使う版を最初に起動すると、既存の`scripts/training_settings.json`が自動でそこへコピーされます。元のファイルは控えとしてその場に残りますが、以後は更新されません。記録は引き続き`scripts/macro`にあるため、両方をバックアップしてください。
+設定と記録は、`scripts`の外にある`training_data`フォルダーに置かれます。`training_data`を使う版を最初に起動すると、既存の`scripts/training_settings.json`が自動でそこへコピーされます。元のファイルは控えとしてその場に残りますが、以後は更新されません。
 
-更新はトレーニング専用の複製先へ行います。配布物にも`slot_1.mis`〜`slot_5.mis`が入っていて自分の記録と置き換わるため、新版を配置した後に、バックアップした`scripts/macro`を上書きで戻してください。その後、FBNeoを完全に再起動し、`Video > Runahead`で`Disabled`が選ばれていることを確認します。
+**v11.7.37以前から更新するとき**は、記録が`scripts/macro`にあるので、このフォルダーもバックアップしてください。配布物にも`slot_1.mis`〜`slot_5.mis`が入っていて自分の記録と置き換わるため、新版を配置した後、**FBNeoを起動する前に**`scripts/macro`を上書きで戻します。最初の起動で、記録が`training_data/macro`へ一度だけコピーされます。先に起動してしまったときの戻し方は、マニュアルの[13章](docs/PLAYER_MANUAL.ja.md#13-save)にあります。
+
+更新はトレーニング専用の複製先へ行います。その後、FBNeoを完全に再起動し、`Video > Runahead`で`Disabled`が選ばれていることを確認します。
 
 ## 変更履歴・不具合報告
 

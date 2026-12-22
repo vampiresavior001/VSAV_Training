@@ -6,7 +6,7 @@
 
 本書では **AG（アドバンシングガード）** と表記します。英語UIの **Push Block／PB** は同じ機能を指します。設定を探せるよう、`Show PB Counter` などの実際の項目名は変更せず記載します。
 
-対象：**v11.7.37／Fightcade 2 の FBNeo／日本版 `vsavj`（970519 Japan）**。導入手順は Windows 向けです。基本は自分が P1、ダミーが P2 の状態で説明します。
+対象：**v11.7.38／Fightcade 2 の FBNeo／日本版 `vsavj`（970519 Japan）**。導入手順は Windows 向けです。基本は自分が P1、ダミーが P2 の状態で説明します。
 
 [初めて使う方は導入から](#02-install) · [守りを練習する：AG・GC](#sasquatch-ag-tutorial) · [攻めを調べる：起き攻め](#wakeup-pressure-drill) · [対象環境・確認範囲](#verification-scope)
 
@@ -1871,15 +1871,19 @@ Action Steps側の `Auto (10)` が、この表示では `Dash > 12t` となる�
 | 残したいもの | 保存先・方法 |
 |---|---|
 | 通常設定、Action Steps、Action Patterns | `training_data/training_settings.json` |
-| キャラ別の記録 | `scripts/macro/<キャラクター名>/slot_1.mis`〜`slot_5.mis` |
-| 共通の記録 | `scripts/macro/slot_1.mis`〜`slot_5.mis` |
-| Coinで記録した動き（[5.1](#quick-recording)） | `scripts/macro/<キャラクター名>/quick_recording.mis`（キャラクターごとに1つ） |
-| 直近の記録など | `scripts/macro` 配下。安全のためフォルダー全体をバックアップ |
+| キャラ別の記録 | `training_data/macro/<キャラクター名>/slot_1.mis`〜`slot_5.mis` |
+| 共通の記録 | `training_data/macro/slot_1.mis`〜`slot_5.mis` |
+| Coinで記録した動き（[5.1](#quick-recording)） | `training_data/macro/<キャラクター名>/quick_recording.mis`（キャラクターごとに1つ） |
 | 他の人に渡すパターン | Action PatternsのExportで作成したファイル |
 
 通常設定はメニューを閉じると保存されます。Action Stepsの編集中データは別で、**Saveを選ばないと保存対象になりません**。
 
-**設定ファイルは、`scripts`の外の`training_data`にあります。** `training_data`を使う版を最初に起動すると、既存の`scripts/training_settings.json`が自動でそこへコピーされます。両方ある場合は`training_data`の方を使います。元のファイルは控えとしてその場に残りますが、以後は更新されません。記録は引き続き`scripts/macro`にあるため、`training_data`だけではすべてのバックアップになりません。
+**設定と記録は、どちらも`scripts`の外の`training_data`にあります。** バックアップするのは、このフォルダーだけです。
+
+`training_data`を使う版を最初に起動すると、既存の`scripts/training_settings.json`が自動でそこへコピーされます。両方ある場合は`training_data`の方を使います。元のファイルは控えとしてその場に残りますが、以後は更新されません。
+
+<a id="recordings-move"></a>
+記録は、v11.7.37までは`scripts/macro`にありました。v11.7.38以降を最初に起動すると、`scripts/macro`の記録が一度だけ`training_data/macro`へコピーされます。元のファイルは残りますが、以後は更新されません。`training_data/macro`に無い記録は、`scripts/macro`にある配布物の見本を使います。コピーするのは、`slot_1.mis`〜`slot_5.mis`と`quick_recording.mis`だけです。別の名前で保存したファイルは、自分でバックアップしてください。
 
 設定ファイルが読めないときは、画面上部に赤い表示でそのファイルのパスを出します。FBNeoを再起動するまで何も保存せず、ファイルも上書きしません。そのファイルを直すか移してから、再起動してください。
 
@@ -1887,10 +1891,12 @@ Action Steps側の `Auto (10)` が、この表示では `Dash > 12t` となる�
 
 1. Stepsなどの編集を保存し、通常メニューも閉じます。
 2. FBNeoを終了します。
-3. `training_data` フォルダーと `scripts/macro` 全体を別の場所へコピーします。設定を `scripts/training_settings.json` に置いていた版から更新するときは、そのファイルもコピーします。
-4. 新版のファイルをトレーニング専用の複製先へ配置します。配布物にも `slot_1.mis`〜`slot_5.mis` が入っているため、`Slot 1`〜`Slot 5` の自分の記録はここで置き換わります。
-5. 手順3でコピーしておいた `scripts/macro` を、新版の `scripts/macro` に上書きで戻します。
+3. `training_data` フォルダーを別の場所へコピーします。v11.7.37以前から更新するときは、`scripts/macro` フォルダー全体もコピーします。設定を `scripts/training_settings.json` に置いていた版から更新するときは、そのファイルもコピーします。
+4. 新版のファイルをトレーニング専用の複製先へ配置します。
+5. **v11.7.37以前から更新するときだけ**、FBNeoを起動する前に、手順3でコピーしておいた `scripts/macro` を新版の `scripts/macro` に上書きで戻します。配布物にも `slot_1.mis`〜`slot_5.mis` が入っていて、手順4で自分の記録と置き換わるためです。
 6. 複製先のバッチからFBNeoを起動し直し、`Video > Runahead`で`Disabled`が選ばれていること、設定と記録が残っていることを確認します。
+
+手順5の前に起動してしまったときは、配布物の見本が `training_data/macro` へコピーされています。FBNeoを終了し、手順3でコピーしておいた `scripts/macro` の中身を、`training_data/macro` に上書きでコピーしてください。
 
 設定を初期化して切り分けたいときも、JSONを削除せず退避してから行ってください。このファイルには自分で作ったSteps・Patternsも入っています。共有用途では個人設定ファイル全体を配るより、パターンのExportを使う方が範囲を限定できます。
 
@@ -1915,6 +1921,7 @@ Action Steps側の `Auto (10)` が、この表示では `Dash > 12t` となる�
 | Autoで期待した技が出ない | `Not Measured`、方向・ボタン、タメ、空中技の条件。ゲームが拒否した入力をStepsが成功扱いに変えるわけではない |
 | 記録が始まらない | ウィザードで全入力を一度離したか。`Ready` と `Held` の表示、P2入力設定 |
 | 記録が終わらない | 無入力かつ動作終了状態になっているか。約2秒の無入力待ちが必要 |
+| 更新したら記録が見本に戻った | 記録を戻す前に起動していないか。[13章](#recordings-move)の手順の後にある方法で戻す |
 | 記録した内容が見つからない | キャラ別スロットのON/OFF、選択キャラ、Playback Slot、ランダム再生の候補。Coinで記録した動きは `Play Quick Recording` で再生し、`Copy to Slot` でスロットへ |
 | CoinでP2を操作するだけにしたい | `Recording > Quick Recording = no`。`no` で再生中なら、先に再生を止める |
 | `Volume Up` で記録が始まらない | v11.7.28から `Volume Up` は状態の保存・復元。記録は `P1 Coin` かRecording Wizard（[5章](#05-recording)） |
@@ -1958,7 +1965,7 @@ Action Steps側の `Auto (10)` が、この表示では `Dash > 12t` となる�
 - 文書更新：2026-12-22。エミュレーター上での手順の確認は含みません。
 - 比較対象のフォーク元：[`fc2`、92980a5](https://github.com/NBeing/VSAV_Training/tree/92980a561a10f81fdaf7c8e8b4e4b956bd1316c6)。最速入力の制約と既存トレーナーは[元のmenu.lua](https://github.com/NBeing/VSAV_Training/blob/92980a561a10f81fdaf7c8e8b4e4b956bd1316c6/scripts/menu.lua)、入力列の処理は[元のcontroller.lua](https://github.com/NBeing/VSAV_Training/blob/92980a561a10f81fdaf7c8e8b4e4b956bd1316c6/scripts/controller.lua)と照合。
 - 比較はソースに基づく機能・制御方式の確認。両版の実機比較および上記の永久コンボ定義の実行は本書作成時には未実施。永久コンボの例は開発者から提供された用途説明に基づく。
-- 対象：v11.7.37。項目名は2026-12-22に、本書に出てくる名前が対象版のスクリプトにあることを照合。最初の確認：[351e310（v11.7.16）](https://github.com/vampiresavior001/VSAV_Training/tree/351e31034a3e4eb067e60c4f74f17ec59277ca20)。
+- 対象：v11.7.38。項目名は2026-12-22に、本書に出てくる名前が対象版のスクリプトにあることを照合。最初の確認：[351e310（v11.7.16）](https://github.com/vampiresavior001/VSAV_Training/tree/351e31034a3e4eb067e60c4f74f17ec59277ca20)。
 - [README](../README.ja.md)／[日本語リリースノート](RELEASE_NOTES.ja.md)。
 - メニュー・設定：[menu.lua](../scripts/menu.lua)、[config.lua](../scripts/config.lua)。
 - 基本操作：[controller.lua](../scripts/controller.lua)、[position.lua](../scripts/position.lua)。
