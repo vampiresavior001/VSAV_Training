@@ -10,6 +10,10 @@
 --   - the commands themselves, which were right all along;
 --   - the order of the list, because p2_reversal_list saves a position in it.
 --
+-- And 0x10 IS PHARAOH MAGIC, 0x1E IS NOT (2026-12-25). Both rows were called
+-- "Pharoah Magic" and the lookup, by name then, kept the last match, so picking
+-- either one poked 0x1E, an unused move on Salvation's routine.
+--
 -- Run from scripts/ - the dofile below is relative.
 --   cd scripts && lua5.1 ../analysis/test_anakaris_pharaoh_ids.lua
 
@@ -40,7 +44,7 @@ globals.char_moves = moves
 local function by_name(list, name)
 	local hit
 	for _, m in ipairs(list) do
-		if m.name == name then hit = m end     -- the last one, as the lookups do
+		if m.name == name then hit = m end     -- the last one
 	end
 	return hit
 end
@@ -58,7 +62,7 @@ want("0x1C は Pharoah Decoration", (by_value(all, 0x1C) or {}).name, "Pharoah D
 want("P. Salvation は 0x14", (by_name(all, "P. Salvation") or {}).value, 0x14)
 want("Pharoah Decoration は 0x1C", (by_name(all, "Pharoah Decoration") or {}).value, 0x1C)
 
-print("-- 入力列は変えない")
+print("-- 入力列")
 local function seq(name)
 	local m = by_name(all, name)
 	local c = m and m.command
@@ -68,7 +72,52 @@ local function seq(name)
 	return table.concat(out, " ")
 end
 want("Salvation: HK MP 2 MK HP", seq("P. Salvation"), "HK MP down MK HP")
-want("Decoration: HK MP LK 2 LP MK HP", seq("Pharoah Decoration"), "HK MP LK down LP MK HP")
+-- With an MK HP put in: see the row's note in charMoves.lua.
+want("Decoration: HK MP LK 2 (MK HP) LP MK HP", seq("Pharoah Decoration"), "HK MP LK down MK HP LP MK HP")
+
+-- THE GAME'S OWN READING OF IT. The recognizer 0x02A0C8: one step per exact
+-- press, anything else ignored, a timer of 14 to 19 Ticks set by every step but
+-- the last. Salvation is asked before Decoration (0x03B86E, 0x03B87C), and a
+-- finished command that the state check 0x02918A turns down is gone.
+print("-- ゲームのコマンド判定に通す")
+local TABLES = {
+	{ id = 0x14, steps = { "HK", "MP", "down", "MK", "HP" } },
+	{ id = 0x1C, steps = { "HK", "MP", "LK", "down", "LP", "MK", "HP" } },
+}
+local function came_out(presses, free_from, timer)
+	local at, left = { 1, 1 }, { 0, 0 }
+	for tick, press in ipairs(presses) do
+		for k, c in ipairs(TABLES) do
+			local expired = false
+			if at[k] > 1 then
+				left[k] = left[k] - 1
+				if left[k] == 0 then at[k], expired = 1, true end
+			end
+			if not expired and press == c.steps[at[k]] then
+				if at[k] == #c.steps then
+					at[k] = 1
+					if tick >= free_from then return c.id end
+				else
+					at[k], left[k] = at[k] + 1, timer
+				end
+			end
+		end
+	end
+	return nil
+end
+local function presses_of(name)
+	local out = {}
+	for _, step in ipairs(by_name(all, name).command.sequence) do out[#out + 1] = table.concat(step, "+") end
+	return out
+end
+for _, timer in ipairs({ 14, 19 }) do
+	local d, s = presses_of("Pharoah Decoration"), presses_of("P. Salvation")
+	-- The last press lands on the first Tick a special can start.
+	want("猶予 " .. timer .. ": Decoration は 0x1C", came_out(d, #d, timer), 0x1C)
+	want("猶予 " .. timer .. ": Salvation は 0x14", came_out(s, #s, timer), 0x14)
+	want("猶予 " .. timer .. ": MK HP を挟まないと 0x14 (2026-12-26 の実機と同じ)",
+		came_out({ "HK", "MP", "LK", "down", "LP", "MK", "HP" }, 7, timer), 0x14)
+end
 want("Salvation の表示名", (by_name(all, "P. Salvation") or {}).command.display_name, "Pharaoh Salvation")
 want("Decoration の表示名", (by_name(all, "Pharoah Decoration") or {}).command.display_name, "Pharaoh Decoration")
 
@@ -77,7 +126,7 @@ local names = {}
 for _, m in ipairs(get_moves_Anakaris()) do names[#names + 1] = m.name end
 want("並びは前と同じ", table.concat(names, " | "), table.concat({
 	"Coffin", "Spell of Turn - IN", "Spell of Turn - OUT", "Curse", "Cobra Blow",
-	"Hands", "Float", "Pit to Underworld", "Pharoah Magic", "Pharoah Magic",
+	"Hands", "Float", "Pit to Underworld", "Pharoah Magic", "P. Salvation (Unused)",
 	"P. Salvation", "Pharoah Decoration", "Pursuit", "Pit of Blame",
 	"Guard Cancel", "Taunt" }, " | "))
 
@@ -103,6 +152,8 @@ end
 want("P. Salvation を選ぶと 0x14", poked("P. Salvation"), 0x14)
 want("Pharoah Decoration を選ぶと 0x1C", poked("Pharoah Decoration"), 0x1C)
 want("Pit of Blame は 0x16 のまま", poked("Pit of Blame"), 0x16)
+want("Pharoah Magic を選ぶと 0x10", poked("Pharoah Magic"), 0x10)
+want("その次の行は 0x1E のまま", poked("P. Salvation (Unused)"), 0x1E)
 
 if fails == 0 then
 	print("test_anakaris_pharaoh_ids ok")

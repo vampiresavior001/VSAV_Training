@@ -227,10 +227,6 @@ local r2p = r1p and menu:find("recording_auto_flip_item,", r1p, true)
 -- The row after it: Use Savestate Upon Recording until v11.7.28, which took it out.
 local r3p = r1p and menu:find('checkbox_menu_item("Use Random Recording Slot"', r1p, true)
 eq("メニュー: Recording タブの Reset Distance Each Loop の下", r2p ~= nil and r3p ~= nil and r2p < r3p, true)
-local help = menu:match('local AUTO_FLIP_HELP =\n(.-)\nlocal dummy_auto_flip_item')
-local longest = 0
-for l in (help or ""):gmatch('"(.-)\\n"') do if #l > longest then longest = #l end end
-eq("説明文の行は 80 文字以内", help ~= nil and longest > 0 and longest <= 80, true)
 -- Saved settings: missing key -> on (the old behaviour); a saved off stays off.
 do
 	package.preload["./scripts/dkjson"] = function() return {} end

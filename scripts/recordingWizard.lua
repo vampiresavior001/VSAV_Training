@@ -605,6 +605,9 @@ local function guiRegister()
 				capture_positions()
 				state = "ARMED"
 			elseif p1.input.pressed.MP then
+				-- Still down for a few frames, and nothing masks the pad once the
+				-- list is gone: that MP came out as your character's own.
+				mask_until_release = true
 				cleanup("cancelled")
 			end
 		end

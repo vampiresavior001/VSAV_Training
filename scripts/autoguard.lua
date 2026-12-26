@@ -143,7 +143,7 @@ end
 --
 -- Anything else blocks either way ("mid"). The cels are walked the way
 -- attack_reaches walks them, and the first one with a box is the hit to come.
--- nil when nothing readable is there.
+-- nil when nothing readable is there. The $17 itself goes with it.
 local GUARD_LOW  = { [0x02] = true, [0x03] = true, [0x38] = true, [0x39] = true }
 local GUARD_HIGH = { [0x2C] = true, [0x37] = true, [0x42] = true, [0x48] = true,
                      [0x4A] = true, [0x4D] = true }
@@ -157,15 +157,15 @@ local function attack_height(obj)
         local idx = memory.readbyte(a0 + 0x0A)
         if idx ~= 0 then
             local t = memory.readbyte(tbl + idx * 32 + 0x17)
-            if GUARD_LOW[t] then return "low" end
-            if GUARD_HIGH[t] then return "high" end
+            if GUARD_LOW[t] then return "low", t end
+            if GUARD_HIGH[t] then return "high", t end
             if (t == 0x00 or t == 0x01)
                and memory.readbyte(obj + 0x38) ~= 0
                and memory.readbyte(obj + 0x08) == 0
                and memory.readbyte(obj + 0xAD) == 0 then
-                return "high"
+                return "high", t
             end
-            return "mid"
+            return "mid", t
         end
         if memory.readbyte(a0 + 0x01) % 0x100 >= 0x40 then break end
         a0 = a0 + 0x18
@@ -404,6 +404,49 @@ local function guard_hits_allow()
     return nil
 end
 
+-- RANDOM GUARD %'S ROLL IS TAKEN BACK WHEN THE STRING IS OVER, GUARDED OR NOT.
+--
+-- It used to be taken back only at the end of a guard ($164, the guard script's
+-- cursor, back to 0). A "no" never guards, so after anything that does not run
+-- that cursor - an attack that came in reach and missed is one; which hits run
+-- it was never measured - the same "no" stood for the next attack too, and the
+-- percentage was not the one on the menu.
+--
+-- Over: the dummy could act and nothing was in reach of it for the same 12
+-- Ticks as above. A shorter gap is still the string the roll was made for.
+local roll_idle, roll_idle_at = 0, nil
+local function roll_is_over(me, attack_in_reach)
+    local tick = memory.readbyte(0xFF8081)
+    if attack_in_reach or memory.readbyte(me + 0x05) ~= 0 then
+        roll_idle = 0
+    elseif roll_idle_at ~= nil then
+        roll_idle = roll_idle + (tick - roll_idle_at) % 256
+    end
+    roll_idle_at = tick
+    return roll_idle >= GUARD_HITS_IDLE
+end
+
+-- A STATE WAS SAVED, OR LOADED (the master's two savestate callbacks).
+--
+-- A load takes the game back, not what is kept above. Restored in the middle of
+-- a combo, "an attack has connected" stood until the dummy had been free for 12
+-- Ticks: After Hit Guard guarded a first hit that came sooner than that, and
+-- First Guard Only let it through. So what the state was saved with goes with
+-- it. One saved under another Guard, or in another session, starts over - in
+-- stun, guard_hits_update sees the contact by itself. The roll is drawn again:
+-- the last one belongs to the pass that was left.
+local noted = {}
+local function guard_on_save(slot)
+    if slot == nil then return end
+    noted[slot] = guard_hits_mode() and { hit_taken, idle_ticks, idle_tick_at } or nil
+end
+local function guard_on_load(slot)
+    local n = (slot ~= nil and noted[slot]) or { false, 0, nil }
+    hit_taken, idle_ticks, idle_tick_at = n[1], n[2], n[3]
+    current_block_chance = nil
+    roll_idle, roll_idle_at = 0, nil
+end
+
 function dummy_guard(cur_keys,player_objects)
     -- A per-frame get_block_chance() sat here, assigned to a local nothing
     -- ever read. The real roll is current_block_chance below, latched once per
@@ -470,6 +513,7 @@ function dummy_guard(cur_keys,player_objects)
         block_started_frame = nil
     end
 
+    if roll_is_over(me, attack_flag) then current_block_chance = nil end
     if attack_flag and current_block_chance == nil then
         current_block_chance = get_block_chance()
     end
@@ -570,12 +614,30 @@ local function p1_guard_while_recording(recording)
 end
 
 autoguardModule = {
+    -- THE GAME'S GUARD TEST, FOR ANOTHER FILE (unblockable.lua): true, false,
+    -- or nil for not readable, and what decided it. 0x0276FE is not in it: to
+    -- someone in the air an attack from the ground passes here, not in the
+    -- game. The two globals it leaves are dummy_guard's (its log, the screen),
+    -- so they are put back.
+    ["guard_test"] = function(me, foe)
+        local why, objects = prox_why, prox_obj_n
+        local result = proximity_guard(me, foe)
+        local by = prox_why
+        prox_why, prox_obj_n = why, objects
+        return result, by
+    end,
+    ["attack_height"] = function(obj) return attack_height(obj) end,
+    ["objects"] = function(me) return ag_objects(me) end,
     -- For analysis/test_guard_hits.lua.
     ["_gh_update"] = function(me, foe) guard_hits_update(me, foe) end,
     ["_gh_allow"] = function() return guard_hits_allow() end,
+    -- For analysis/test_guard_after_load.lua and test_random_guard_roll.lua.
+    ["_roll"] = function() return current_block_chance end,
     -- For analysis/test_guard_height_objects.lua.
     ["_guard_height"] = function(me, foe) return guard_height(me, foe) end,    ["p1_guard_while_recording"] = p1_guard_while_recording,
     ["after_load"] = function() p1_guard_saved = nil end,
+    ["registerSave"] = guard_on_save,
+    ["registerLoad"] = guard_on_load,
     ["registerBefore"] = function(cur_keys, player_objects)
         if globals.options.guard == 0x3 then
             memory.writebyte(auto_guard_addr_1, 0x1)

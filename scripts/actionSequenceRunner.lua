@@ -455,6 +455,12 @@ local held_after = nil
 local rapid_used = false
 -- Seen busy since this step reached the head of the queue. See timing_missed.
 local gate_busy_seen = false
+-- And whether the dummy has been seen in the air since a landing step came up
+-- (landing_ready). Declared up here with the others, not beside its reader:
+-- M.cancel cleared a global of the same name there, so a run cancelled in the
+-- air - a state loaded before the touchdown - left it set, and the next run's
+-- landing step went out before the jump had left the ground.
+local air_seen = false
 
 -- RANDOM DELAY (v11.7.21.1): a step's own random extra on top of its Wait,
 -- drawn once each time the step reaches the head of the queue. Kept here and
@@ -1549,6 +1555,7 @@ function M.arm(which)
 	loop_which = which
 	loop_build = nil
 	oneshot_owner = nil
+	air_seen = false
 	contact_used = false
 	rapid_used = false
 	gate_busy_seen = false
@@ -1715,6 +1722,7 @@ local function start_reset()
 	arm_hold_btn = nil
 	arm_hold_btn_ticks = nil
 	arm_rev = nil
+	air_seen = false
 	contact_used = false
 	rapid_used = false
 	gate_busy_seen = false
@@ -2092,9 +2100,9 @@ end
 -- The direction is already down by then: a landing step is a timing step, so
 -- waiting_step_lever holds its lever for the whole descent. That is the input
 -- being present at touchdown, which is what a landing cancel is.
--- Seen airborne since this landing step reached the head of the queue. The
--- touchdown is an EDGE, and an edge needs the other side of it remembered.
-local air_seen = false
+-- air_seen (declared beside gate_busy_seen, above M.cancel): seen airborne since
+-- this landing step reached the head of the queue. The touchdown is an EDGE, and
+-- an edge needs the other side of it remembered.
 
 -- HOW LONG THE NEUTRAL IN THE MIDDLE OF A DASH MAY LAST.
 --

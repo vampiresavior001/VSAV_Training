@@ -45,7 +45,9 @@ def main():
     # grab_log.jsonl grabMashing.lua's (Grab Mashing, 2026-10-15), and
     # shadow_log.jsonl shadowGuide.lua's check (the Shadow Guide, 2026-10-16),
     # and freeze_log.jsonl gameFreeze.lua's (what changed under the menu's
-    # freeze, 2026-10-17).
+    # freeze, 2026-10-17), reversal_trainer.jsonl reversalTrainer.lua's (the
+    # Ticks around each recovery) and unblockable_log.jsonl unblockable.lua's
+    # (the Ticks before each of Zabel's hits), both 2026-12-24.
     extra = [p for p in (os.path.join(log_dir, "ag_prox.json"),
                          os.path.join(log_dir, "idle_sound.json"),
                          os.path.join(log_dir, "invuln_log.json"),
@@ -54,7 +56,9 @@ def main():
                          os.path.join(log_dir, "chain_log.jsonl"),
                          os.path.join(log_dir, "grab_log.jsonl"),
                          os.path.join(log_dir, "shadow_log.jsonl"),
-                         os.path.join(log_dir, "freeze_log.jsonl"))
+                         os.path.join(log_dir, "freeze_log.jsonl"),
+                         os.path.join(log_dir, "reversal_trainer.jsonl"),
+                         os.path.join(log_dir, "unblockable_log.jsonl"))
              if os.path.exists(p)]
     if not paths and not extra:
         print("nothing to archive in", log_dir)

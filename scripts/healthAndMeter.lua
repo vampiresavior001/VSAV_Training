@@ -5,7 +5,46 @@ local p2_last_hurt = false
 local last_red = 0
 local last_white = 0
 local last_meter = 0
+-- THE LIFE DOES NOT COME BACK IN THE MIDDLE OF A COMBO (user, 2026-12-25).
+--
+-- The seconds run from the end of the last hit, and a new one did not stop
+-- them: hit as it got up, the dummy was full again a second after the wake-up,
+-- in the middle of the combo (10 of 19 restores in the logs of 2026-12-24), and
+-- the damage readout lost what had been dealt before that. Due while the
+-- character is in a hit, a block, a knockdown or a throw, the refill is owed,
+-- and comes on the frame that ends.
+--
+-- Not a second after it: with the next attack inside that second it would never
+-- come, and nothing else keeps the dummy's life from running out.
+local p1_refill_owed, p2_refill_owed = false, false
+-- $05: 0x02 in a hit, a block or a knockdown, 0x06 held in a throw.
+local function held_up(addr)
+    local state = memory.readbyte(addr + 0x005)
+    return state == 0x02 or state == 0x06
+end
+-- What a saved state's refill was waiting on, by the name the emulator hands
+-- both callbacks: the frames the last hits ended, P1's and P2's, whether each
+-- was in one on the frame before, and whether each is owed a refill.
+local noted = {}
 local healthAndMeter = {
+    -- A STATE LOAD TAKES THE FRAME COUNT AND THE CHARACTERS BACK, not what is
+    -- kept here. Restored while the dummy was being hit, it read as out of it
+    -- just now: the life was filled a second later, in the middle of the next
+    -- combo, and the damage readout came out short by that much. And a wait
+    -- begun after the state was saved went off at its count in the new pass.
+    -- So the wait goes with the state. A state from another session has none:
+    -- nothing is filled until the next hit ends.
+    ["registerSave"] = function(slot)
+        if slot == nil then return end
+        noted[slot] = { p1_last_hit_frame, p2_last_hit_frame, p1_last_hurt, p2_last_hurt,
+            p1_refill_owed, p2_refill_owed }
+    end,
+    ["registerLoad"] = function(slot)
+        local n = (slot ~= nil and noted[slot]) or {}
+        p1_last_hit_frame, p2_last_hit_frame = n[1], n[2]
+        p1_last_hurt, p2_last_hurt = n[3] == true, n[4] == true
+        p1_refill_owed, p2_refill_owed = n[5] == true, n[6] == true
+    end,
     ["registerBefore"] = function()
         -- THE GAME STANDS UNDER THE MENU (gameFreeze.lua; v11.7.28.1, review of
         -- 7643e09: "メニュー中に体力が回復し、保存する場面が変わる"). The refill
@@ -74,6 +113,10 @@ local healthAndMeter = {
         if not frozen and p2_last_hit_frame ~= nil
             and (p2_last_hit_frame + p2_seconds_before_refill) == emu.framecount()
         then
+            p2_refill_owed = true
+        end
+        if not frozen and p2_refill_owed and not held_up(0xFF8800) then
+            p2_refill_owed = false
             memory.writeword(0xFF8800 + 0x50, globals.options.p2_max_life)
             memory.writeword(0xFF8800 + 0x52, globals.options.p2_max_life)
         end
@@ -81,6 +124,10 @@ local healthAndMeter = {
         if not frozen and p1_last_hit_frame ~= nil
             and (p1_last_hit_frame + p1_seconds_before_refill) == emu.framecount()
         then
+            p1_refill_owed = true
+        end
+        if not frozen and p1_refill_owed and not held_up(0xFF8400) then
+            p1_refill_owed = false
             memory.writeword(0xFF8400 + 0x50, globals.options.p1_max_life)
             memory.writeword(0xFF8400 + 0x52, globals.options.p1_max_life)
         end

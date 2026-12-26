@@ -6,7 +6,7 @@
 
 本書では **AG（アドバンシングガード）** と表記します。英語UIの **Push Block／PB** は同じ機能を指します。設定を探せるよう、`Show PB Counter` などの実際の項目名は変更せず記載します。
 
-対象：**v11.7.38／Fightcade 2 の FBNeo／日本版 `vsavj`（970519 Japan）**。導入手順は Windows 向けです。基本は自分が P1、ダミーが P2 の状態で説明します。
+対象：**v11.7.41／Fightcade 2 の FBNeo／日本版 `vsavj`（970519 Japan）**。導入手順は Windows 向けです。基本は自分が P1、ダミーが P2 の状態で説明します。
 
 [初めて使う方は導入から](#02-install) · [守りを練習する：AG・GC](#sasquatch-ag-tutorial) · [攻めを調べる：起き攻め](#wakeup-pressure-drill) · [対象環境・確認範囲](#verification-scope)
 
@@ -73,6 +73,7 @@
   - [11.5 Action Timeline](#action-timeline)
   - [11.6 Air Guard Gaps](#air-guard-gaps)
   - [11.7 Chain Trainer](#chain-trainer)
+  - [11.8 Reversal Trainer](#reversal-trainer)
 
 **付録**
 
@@ -97,6 +98,7 @@
 | GCの成功率を1P側・2P側に分けて集計する | `Show GC Stats` | [9.4](#gc-stats) |
 | タイミングを散らした攻めを守る | `Random Start Wait`、`Random Delay` | [4.4](#dummy-button-timing) |
 | 空中ガード後の割り込みと着地の状況を調べる | Air Guard Gaps | [11.6](#air-guard-gaps) |
+| 自分のリバーサルが何Tick早いか・遅いかを見る | Reversal Trainer | [11.8](#reversal-trainer) |
 
 **攻めを調べる**
 
@@ -108,6 +110,7 @@
 | セットプレイの所要時間を測る | Action Timeline | [11.5](#action-timeline) |
 | 同じ場面から繰り返し試す | 状態の保存・復元 | [5.5](#save-state) |
 | 振り向いたときのオプションセレクトを調べる | `Auto-Flip Inputs on Side Switch` | [10章F](#side-switch-os) |
+| ガード不能で当たったかを確かめる | `Show Unblockable` | [11.9](#show-unblockable) |
 
 **コマンド入力を練習する**
 
@@ -255,14 +258,16 @@ P1だけでなくP2側のゲーム入力も設定してください。入力の�
 | 場所 | 操作 |
 |---|---|
 | 上端のタブ名を選んでいるとき | 左右でタブ変更、上下で項目へ移動 |
-| 項目一覧 | 上下で項目移動、左右で値変更 |
+| 項目一覧 | 上下で項目移動、左右で値変更、HPで上端のタブへ戻る |
 | 詳細画面を持つ項目 | 右またはLPで開く。画面下の操作案内に従う |
 | 通常の設定項目 | MPでその項目を初期値に戻す |
 | メニューの開閉 | `Lua Hotkey 1` |
 
 LP＝弱P、MP＝中P、HP＝強P、LK＝弱K、MK＝中K、HK＝強Kです。
 
-一覧の端を越えて上下へ移動すると、タブ選択へ戻ります。MPの意味は画面ごとに異なり、Action Patternsでは使用チェックの切り替え、記録確認では記録し直しになります。画面下の操作案内を優先してください。
+項目は縦に1列で並び、選んでいる項目の説明が右側に出ます。入りきらないタブでは、カーソルに合わせて一覧が動きます。一覧の右の棒が、今見えている範囲を示します。
+
+一覧の端を越えて上下へ移動しても、タブ選択へ戻ります。上下を入れ続けるとタブ選択で止まり、一度離して入れ直すと、また一覧へ入ります。`Dummy > Position` ではHPの働きが違い、配置し直してメニューを閉じます。MPの意味は画面ごとに異なり、Action Patternsでは使用チェックの切り替え、記録確認では記録し直しになります。画面下の操作案内を優先してください。
 
 字下げされた行は、すぐ上の一段浅い行（親）の設定です。多くは親の値によって表示されたり消えたりします（例：`Frame Meter = yes` で、その下に字下げされた3つの設定項目が表示される）。
 
@@ -351,7 +356,7 @@ LP＝弱P、MP＝中P、HP＝強P、LK＝弱K、MK＝中K、HK＝強Kです。
 
    取り込んだパターンは保存済みです。ステップ6の保存操作は不要です。
 
-   ![取り込み後のDummyタブ。Reversal Action Patterns : Sasquatch : 1 saved, 1 ticked](images/tut_patterns_imported.png)
+   ![取り込み後のDummyタブ。Reversal Action Patterns : Sasquatch : 1/1（保存1件のうち1件を使用）](images/tut_patterns_imported.png)
 
 <a id="tutorial-check"></a>
 メニューを閉じ、P1でサスカッチに地上の技をガードさせてから、すぐにガードしてください。
@@ -473,7 +478,7 @@ PB Counter／PB StatsはONのままで構いません。GC Command TrainerはPB 
 
 ![Loop Steps : yesとLoop Wait : Auto (Landing)。説明文に2つのAutoの違いが出る](images/tut_loop_landing.png)
 
-`Loop Wait` は `Loop Steps` の次の行です。表示される行が多いときは、`Loop Steps` と一緒に右の列の上に出ます（画像では `Pose` の右）。
+`Loop Wait` は、`Loop Steps` のすぐ下に字下げして出ます。
 
 メニューを閉じ、もう一度こちらの技をガードさせて最初の反撃を始めます。**LoopをONにしただけでは初回は始まりません。**
 
@@ -644,12 +649,14 @@ GCも同じ反復で練習できます。一回の試行ではAGかGCのどち�
 | `None` | 自動ガードをしない。`Pose` が後ろ方向なら、その入力によるガードは起こり得る |
 | `Stand Block` | 攻撃が近づくと後ろ入力でガード。下段対応を自動選択する設定ではない |
 | `All Guard` | 下段にはしゃがみ、中段・ジャンプ攻撃には立ちを選ぶ。どちらでも防げる技は `Pose` に従う。ビシャモンの閻魔石は、出始めからしゃがむ（攻撃する石が当たる直前にしか現れないため） |
-| `Auto Guard` | ゲーム内部のガードフラグを直接使う。通常はガードできない状況も防ぐため、ガード不能の検証には使わない |
+| `Auto Guard` | ゲーム内部のガードフラグを直接使う。後ろを入れなくても、立ち・しゃがみが合っていなくてもガードするため、ガード不能の検証には使わない |
 | `Push Block (All Light / Medium / Heavy)` | `All Guard` と同様にガードし、指定強度のAGを入力する |
 | `After Hit Guard` | 最初の1発は食らい、その後は `All Guard` と同様にガードする。連続技に隙間があると、そこからガードされるので、つながっているかを確かめられる |
 | `First Guard Only` | 最初の1発だけ `All Guard` と同様にガードし、その後は食らう |
 
 `Stand Block`、`All Guard`、`Push Block (All …)` を確実に試すときは、`Random Guard % = 100%` にします。`Guard` 側のAGは、次の反撃設定と併用できます。
+
+`Random Guard %` の抽選は、攻撃が届くときに1回です。ガードが終わるか、ダミーが動けて攻撃が届かない状態が12 Tick続くと、次の攻撃で抽選し直します。
 
 `After Hit Guard` と `First Guard Only` は、ガードした攻撃も食らった攻撃も1回と数えます。ダミーが動けるようになってから12 Tick経つと数え直し、次の攻めをまた1発目として扱います（ダミー自身が攻撃している間は、受けた攻撃を数えません。相手が攻撃中なら、その攻撃が終わるまで待ちます）。この2つを選んでいる間は、`Random Guard %` の行は出ません。
 
@@ -666,7 +673,7 @@ GCも同じ反復で練習できます。一回の試行ではAGかGCのどち�
 
 **`Random Start Wait` で、反撃の開始タイミングをばらつかせられます。** 単位はTickで0〜60、`Random Guard Action %` のすぐ下にあります。実行ごとに0から設定値までの整数を抽選します。同じ値が続くこともあります。`0` はこの設定による追加待ちなしで、元の設定どおりのタイミングです。Button Waitや各ステップのWait・Random Delayなどによる待ちは残ります。
 
-対象はReversalとCounter Attackのすべての種類（Specified、Character Specific、Recording、Action Steps、Action Patterns）と、`Loop Steps` の各周です。ガード、AG（Push Block）、GC、投げ抜けは遅らせません。**始動時に1以上を引いた反撃は、行動可能になってから入力を始めます。** 小さい抽選値でもコマンド入力に必要な時間より早くは出せないため、元の発動時点から抽選値だけ遅れるとは限りません。
+対象はReversalとCounter Attackのすべての種類（Specified、Char. Specific、Recording、Action Steps、Action Patterns）と、`Loop Steps` の各周です。ガード、AG（Push Block）、GC、投げ抜けは遅らせません。**始動時に1以上を引いた反撃は、行動可能になってから入力を始めます。** 小さい抽選値でもコマンド入力に必要な時間より早くは出せないため、元の発動時点から抽選値だけ遅れるとは限りません。
 
 `Guard Action Type` が `None`、`Guard Cancel`、`Push Block` のときは表示されません。Recordingタブの `Random Start Wait` と同じ設定です。
 
@@ -682,10 +689,12 @@ GCも同じ反復で練習できます。一回の試行ではAGかGCのどち�
 | `PB Recording` | AG後に記録を再生。AGの押し方は `Push Block Type (PB Recording)` で指定 |
 | `Reversal - Action Steps` | 編集した一連のステップを実行 |
 | `Reversal - Action Patterns` | 使用チェックを付けた保存パターンから選んで実行 |
-| `Reversal - Character Specific` | キャラクター別の技を内部操作で発動。通常のコマンド入力とは異なる |
-| `Counter Attack - Character Specific` | 旧来のキャラ別反撃。画面内にもクラッシュの注意書きがあり、通常の練習はSpecifiedやStepsを優先 |
+| `Reversal - Char. Specific` | キャラクター別の技を内部操作で発動。通常のコマンド入力とは異なる |
+| `Counter - Char. Specific` | 旧来のキャラ別反撃。画面内にもクラッシュの注意書きがあり、通常の練習はSpecifiedやStepsを優先 |
 
-**Character Specificの技と強さ。** 2つの `Character Specific` では、`P2 Reversal List` で技、`Reversal Strength`（`Light`／`Medium`／`Heavy`／`ES`）で強さを選びます。投げは `Light` では出せません。EXの技には `ES` を選んでください。
+**Char. Specific（キャラクター別の技）の技と強さ。** 2つの `Char. Specific` では、`P2 Reversal List` で技、`Reversal Strength`（`Light`／`Medium`／`Heavy`／`ES`）で強さを選びます。投げは `Light` では出せません。EXの技には `ES` を選んでください。
+
+技の行がオレンジのときは、今の状態では何も出ません。理由は、その行にカーソルを合わせると画面の下に出ます（例：アナカリスの `Spell of Turn - OUT` は、飛び道具を吸い込んでいるときだけ出ます）。キュービーの起き上がりでは、どの技を選んでも出ません。キュービーは起き上がりにリバーサルが無いためです。
 
 <a id="beast-cannon-turn"></a>
 **ガロンのビーストキャノンの方向転換。** ダミーがガロン（ダークガロンを含む）で `Guard Action Type = Guard Cancel` のとき、`GC Input Delay (Ticks)` の下に `Beast Cannon Turn 1`〜`Turn 4` の行が出ます。ガードキャンセルで出したビーストキャノンを、選んだ方向（8方向）とLPで方向転換させます。
@@ -796,7 +805,7 @@ GCも同じ反復で練習できます。一回の試行ではAGかGCのどち�
 - 開始・終了の `P1 Coin` は記録に入りません。何も入力しなかったときは保存せず、前の記録を残します。
 - 記録中に `Quick Recording = no` にした、ダミーのキャラクターを変えた、Recording Wizardを始めた、試合が終わった、エミュレーターのステートを読み込んだ場合は、その記録を捨てて自分（P1）に戻ります。
 - 記録中は、ダミーのガードや反撃などの自動操作を行いません。
-- `Recording > Recording P1 Guard = Auto Guard` にすると、記録中はP1（操作していない側）がゲームのAuto Guardでガードします（初期設定 `Off`）。相手にガードさせた状態で連係を記録したいときに使います。レバー入力を送らないので、P1の入力は記録に入りません。Recording Wizardでの記録にも効きます。記録が終わると、P1のガードも終わります。Auto Guardは、通常はガードできない状況も防ぎます。投げは防ぎません。
+- `Recording > Recording P1 Guard = Auto Guard` にすると、記録中はP1（操作していない側）がゲームのAuto Guardでガードします（初期設定 `Off`）。相手にガードさせた状態で連係を記録したいときに使います。レバー入力を送らないので、P1の入力は記録に入りません。Recording Wizardでの記録にも効きます。記録が終わると、P1のガードも終わります。Auto Guardは、後ろを入れなくても、立ち・しゃがみが合っていなくてもガードします。投げは防ぎません。
 
 | `Quick Recording` の下の項目 | 内容 |
 |---|---|
@@ -866,6 +875,7 @@ Recording Wizardは、操作の開始から終了までを自動で記録する�
 - 保存は1つだけです。キャラクターを選び直すと、前の保存は使えなくなります（同じ組み合わせを選び直しても）。キャラクターやゲーム速度が違う保存も戻しません。
 - 記録の再生中、Action StepsやSpecifiedの途中、Auto Mashでつかんでいる間も保存できます。動いているものは止めずに続けます。保存されるのはその時点のゲームの状態だけで、再生やステップがどこまで進んでいたかは入りません。ダミーが動きの途中なら、その姿勢のまま保存されます。
 - 戻すときは、再生やAction Stepsなど、動いているものを止めてから戻します。Action Stepsは、戻した後の次の反撃のきっかけで、また最初から始まります。
+- どの場面から戻しても、ダミーは保存したときと同じ条件から動きます。`Random Guard %`、`Random Guard Action %`、`Random Start Wait` などの抽選は、戻すたびにやり直します。
 - `Play After Restore = yes` で再生するのは、最後に自分で再生したもの（`Playback Slot` のスロットか、Coinで記録した動き）です。`Volume Down`・`Play Recording`・`Play Quick Recording`・Coinで記録した後の再生が対象で、ダミーのRecording系の反撃は含みません。キャラクターを選び直した後は、何かを再生するまで何も始めません。`Random Start Wait` と `Looped Playback` は通常の再生と同じく効き、ループの各回では状態を戻しません。
 - 記録中、Recording Wizard中、Action Stepsのエディターを開いている間、位置の移動中、試合外は、保存も復元もしません。
 - メニューを開いている間に `Volume Up` を1回押したときも、メニューを閉じてから戻します。保存がないときは、メニューを閉じません。
@@ -1423,7 +1433,7 @@ AGを `Guard` 側で設定することで、`Guard Action Type` を反撃用に�
 | Tick Data、Action Timeline、Frame Meter | 記録・再生、記録の `Loop Interval (Frames)` |
 | Action StepsのWait、Loop Wait、Random Start Wait、Button Wait、Random Delay | Show Jump In Trainer |
 | AG／GCの受付と履歴 | Show Dashes Interval、Show Dash Time |
-| Air Guard Gaps、Frame Trap Trainer | Dash Attack Cancel／Attack Dash Gap Trainer |
+| Air Guard Gaps、Frame Trap Trainer、Chain Trainer、Reversal Trainer | Dash Attack Cancel／Attack Dash Gap Trainer |
 
 数値を比べる前に、測定対象・ゲーム速度・単位を揃えます。
 
@@ -1520,9 +1530,9 @@ Frame Meterでも、P1の2つ目の赤いマスの真下にP2のマゼンタの�
 - 空中必殺技（着地に硬直がある）と、相手をダウンさせたときに空中にいたジャンプは数えません。リバーサルTickの前後30 Tickを超えた着地も出しません。
 - ジャンプ攻撃をガードさせた場合の、相手のガードキャンセルについては判定しません。
 
-表示はTick Dataの基本データとAction Timelineの間に出ます。`Show Meaty Timing`（初期値はON）は、Tick DataがONのとき、`Trainer` タブの `Tick Data` の下に字下げして出ます。メニュー下部の説明文に、行の読み方の要約が出ます。
+表示はTick Dataの基本データとAction Timelineの間に出ます。`Show Meaty Timing`（初期値はON）は、Tick DataがONのとき、`Trainer` タブの `Tick Data` の下に字下げして出ます。メニューの右の説明文に、行の読み方の要約が出ます。
 
-![TrainerタブのTick Dataの下に字下げしたShow Meaty Timing。下部に説明文が出る](images/meaty_timing_menu.png)
+![TrainerタブのTick Dataの下に字下げしたShow Meaty Timing。右側に説明文が出る](images/meaty_timing_menu.png)
 
 <a id="meaty-timing-strategy"></a>
 #### 相手の行動に合わせて、重ねるタイミングを選ぶ
@@ -1767,7 +1777,52 @@ Action Steps側の `Auto (10)` が、この表示では `Dash > 12t` となる�
 
 </details>
 
-### 11.8 その他のトレーナー
+<a id="reversal-trainer"></a>
+### 11.8 リバーサルのタイミング：Reversal Trainer
+
+**自分のリバーサルが、いちばん早く出るTickから何Tick早かったか・遅かったかを表示します。** 起き上がり、ガードの後、やられの後、空中やられからの復帰、投げ抜けの後が対象です。
+
+`Trainer > Reversal Trainer` を、タイミングを見たい側に合わせて `P1` か `P2` にします。硬直が終わる前後にボタンを押すかダッシュを入力すると、画面の左上に1行ずつ出ます。
+
+```
+Reversal P1    early|late
+Wake-up SP   ....P..|.......  -3t
+Guard   LP   .......|.P.....  +2t
+Hit     SP   .......P.......   0t
+```
+
+この例では、起き上がりの必殺技は3 Tick早くて出ず、ガード後の弱Pは2 Tick遅く、やられ後の必殺技は最速で出ています。
+
+**`0t` は、その技がいちばん早く出るTickです。** マイナスは早い、プラスは遅い押しです。`0t` は緑、前後2 Tickまでは黄、それより離れると赤になります。
+
+| 出す技 | `0t` になる押し |
+|---|---|
+| 必殺技・ES・EX（`SP`） | リバーサルTickにコマンドのボタンを押す。Frame Meterで上端がマゼンタのTick（[11.4](#frame-meter)）と同じ |
+| 通常技・投げ（`LP`〜`HK`）、ダークフォース（`DF`）、ダッシュ（`Dash`） | その次のTickに押す。リバーサルTickには出せない |
+
+例外は2つです。キュービーの起き上がりは、必殺技もほかの行動と同じTickが `0t` です。ビシャモンの鬼炎斬は、リバーサルTickでは出ないので、次のTickが `0t` です。
+
+| 表示 | 読み方 |
+|---|---|
+| `Wake-up`／`Guard`／`Hit`／`Air`／`Throw` | 起き上がり／ガードの後／やられの後／空中やられからの復帰／投げ抜けの後 |
+| 帯 | 1文字が1 Tickで、真ん中が `0t`。左が早い、右が遅い |
+| `P`・`K` | 押したボタン。行の数字のもとになった押しは強さの色（弱は水色、中は黄、強は赤）、ほかの押しは灰色 |
+| `D` | ダッシュの入力 |
+| `S` | ボタンを押さずに出た必殺技（ダミーの `Reversal - Char. Specific` など） |
+| `<`・`>` | 帯の外（8 Tick以上離れた押し） |
+| `?`（数字の後） | コマンドは完成したが、技が出なかった（ゲージ不足など） |
+
+- **コマンドを入れたつもりで `LP`〜`HK` と出たら、コマンドが完成していません。** 方向が抜けたか、受付が切れています。
+- 早すぎて出なかった必殺技も、コマンドが完成していれば `SP` として数えます。
+- 何度も押したときは、コマンドが完成した必殺技を優先します。なければ、`0t` にいちばん近いボタンかダッシュを見ます。
+- 前後12 Tickまでの押しを見ます。その間に何もしなければ、行は出ません。
+- AGとガードキャンセルの受付中の押しは数えません。ガードキャンセルで終わったガード硬直と、空中ガードの後も出ません。
+- 6行まで残し、古い行から消えます。状態を復元しても（[5.5](#save-state)）、それまでの行は残ります。
+- 左上にほかの表示が出ているときは、その下に出ます。
+
+`0t` の基準は、ダミーの起き上がり373回で測ったものです。自分の手の入力でも、起き上がりの必殺技が `0t` で出て、それより前には出ないことを、ゲーム上で確認しました。起き上がり以外は、自分の手の入力ではまだ確認していません。`P2` にしてダミーのリバーサルを見ると、待ちをすべて0にした反撃は `0t` になります。
+
+### 11.9 その他のトレーナー
 
 | 項目 | 確認するもの |
 |---|---|
@@ -1777,8 +1832,32 @@ Action Steps側の `Auto (10)` が、この表示では `Dash > 12t` となる�
 | `Show Dash Time` | ダッシュの継続表示フレーム |
 | `Show Dash Attack Cancel Trainer` | ダッシュ開始から攻撃開始までの表示フレーム |
 | `Show Attack Dash Gap Trainer` | 攻撃の硬直終了からダッシュ開始までの表示フレーム |
+| `Show Unblockable` | 当たった攻撃が、ガード不能だったか（[下記](#show-unblockable)） |
 | `Show Short Hop Counter (Sas)` | サスカッチのショートホップの連続回数 |
 | `Show Bishamon UBK Trainer` | ビシャモンの対応技について、P2の立ち・しゃがみのガード不能距離を補助表示。地面に、影で覚える線も出す（[下記](#bishamon-ubk)） |
+
+<a id="show-unblockable"></a>
+#### ガード不能で当たったかを確かめる
+
+**`Show Unblockable`** は、攻撃が当たった側の上に、ゲームがその攻撃をガードさせなかったときだけ、緑で `Unblockable` と出します。どのキャラクターのどの技でも、P1・P2のどちらでも出ます。技の一覧ではなく、ゲームのガードの決まりで1回ごとに判定するので、間合いやタイミングが合わず、ガードできた回には出ません。
+
+[攻略wikiの「ガード不能攻撃」](https://seesaawiki.jp/vswiki/d/%A1%DA%B6%A6%C4%CC%A1%DB%A5%AC%A1%BC%A5%C9%C9%D4%C7%BD%B9%B6%B7%E2)にある技は、次のように出る想定です。
+
+| 出るとき | 攻略wikiにある技 |
+|---|---|
+| **ガードの構えを取れないまま当たった。** 当たった側が動けるようになってから（ずっと動けていたときは10 Tick以上）、ゲームが構えを一度も許していない | ガロンのミラージュボディ（分身の初段）と、真下に転換したESビーストキャノン。バレッタのチアー＆ファイア（通常版、2段目以降）。ビシャモンのES絡め魂・空中絡め魂・閻魔石。ザベルのジャンプ小K（終わり際。持続6フレームのうち最後の3フレーム）。リリスのグルーミーパペットショウ（キュービー・ザベル相手）。アナカリスのジャンプK・ファラオ系 |
+| **後ろを入れ続けていたのに、構えが解けて当たった** | レイレイの天雷破（残った鉄球）。ザベルのジャンプ小Kの終わり際も、構えていた相手に当たるとこちら |
+| **ガードできない種類の攻撃だった** | オルバスのウォータージェイル |
+| **正しい高さでガードしていたのに当たった** | サスカッチのビッグトラップ |
+
+- ガードできたのに、しなかっただけの攻撃では出ません。立ちガードに下段、しゃがみガードに中段が当たったときも同じです。
+- 投げ、コンボの2発目以降、空中の相手に当てた地上技でも出ません。空中では、ウォータージェイルのほかは、動けるようになってから一度もガードできなかったときだけ出ます。
+- 文字は、次に攻撃が当たるかガードするまで、または投げられるまで残ります。状態を復元しても消えます。
+- ゲームは、P1とP2のどちらを先に処理するかを毎Tick乱数で決めています。そのため、境目の1 Tickでは、同じ間合いやタイミングでも、ガードできるときとできないときがあります。`Unblockable` はその回の結果どおりに出ます。
+
+ザベルのジャンプ小K（構えていた相手に当たったとき）と、ビシャモンのES絡め魂は、表のとおりに出ることを、ゲーム上で確認しました。ほかの技がどれに当たるかは、ROMの読みと攻略wikiの説明からの推測で、まだゲーム上では確かめていません。ビッグトラップは、ガードできない仕組みが分かっていないため、ガードしていない相手に当たったときは出ないことがあります。
+
+**判定が合っているかの確かめ方：** `Dummy > Guard = None`、`Dummy > Pose = Back` にすると、ダミーは後ろを入れ続けます（下段を試すときは `Down Back`）。当たったときに `Unblockable` が出て、ガードしたときに出なければ、合っています。後ろへ歩くので、画面端で試します。`Guard = Auto Guard` は、後ろを入れなくても、立ち・しゃがみが合っていなくてもガードするので使いません（[4.1](#dummy-guard-mode)）。
 
 <a id="bishamon-ubk"></a>
 #### ビシャモンのガード不能の間合いを影で覚える
@@ -1792,7 +1871,7 @@ Action Steps側の `Auto (10)` が、この表示では `Dash > 12t` となる�
 3. `yes` に戻して、文字と線で答え合わせをします。
 
 - 線は別の影を描いたりしません。影と重なるのは、範囲に入ったときの影の先だけです。覚えるのは、補助を消しても残る二人の影です。
-- この表示は、表の範囲に入っているかを出すものです。ガード不能が実際に成立したかは見ていません。
+- この表示は、表の範囲に入っているかを出すものです。ガード不能が実際に成立したかは見ていません。成立したかは、[`Show Unblockable`](#show-unblockable)で分かります。
 - モリガン・リリスは表に範囲がないので、線は出ません。キュービーは立ちとしゃがみで対象の技が違うので、緑にまとめず、青（上）と黄（下）の2本で出します。
 - どちらかが空中のとき、影がないとき、押し合い判定がないときは、線を出しません。文字と線の両端の白は、そのフレームの押し合い判定の距離で決まるので、技の途中では線と合わないことがあります。
 
@@ -1833,7 +1912,7 @@ Action Steps側の `Auto (10)` が、この表示では `Dash > 12t` となる�
 
 ### 12.2 体力・ダークフォース・速度
 
-- `Gauge`：P1／P2別の `Max Life`、`Refill Timer (seconds)`、`Infinite Dark Force`。無限DFを終了するには設定をOFFにします。
+- `Gauge`：P1／P2別の `Max Life`、`Refill Timer (seconds)`、`Infinite Dark Force`。`Refill Timer (seconds)` は、やられやガードが終わってから体力が戻るまでの秒数です。そのときにまた、やられ・ガード・ダウンの途中か、つかまれている間なら、終わってから戻ります。無限DFを終了するには設定をOFFにします。
 - `Game > Game Speed`：0が通常、1〜3がTurbo。初期設定は3です。
 - `Game > BGM On`：切り替え後、キャラクター選択を経由すると反映されます。
 - `Game > Mute Idle Sounds`：待機中のキャラクターが繰り返す声・効果音（ガロンのうなり声、ジェダの水滴音など）を止めます。待機の動きはそのままで、攻撃・ガード・被弾の音とBGMは残ります。P1・P2の両方が対象で、初期値はOFFです。対象はガロン、ダークガロン、ジェダ、ビクトル、バレッタ（しゃがみ待機）の待機音です。
@@ -1861,7 +1940,7 @@ Action Steps側の `Auto (10)` が、この表示では `Dash > 12t` となる�
 
 `Knockdown Logger` をONにすると、`scripts/reversal_logs` に調査用ログを書きます。空中ガードも記録対象です。`Show Pursuit Indicator` は未完成と明記されているため、追い打ち可否の確定判定には使わないでください。
 
-`Show Jump In Trainer` は、P2への接触から自分の着地までを表示フレームで出します（v11.7.33.1まではTrainerタブ）。既知の不具合として、当てずに着地しただけでも差が記録されることがあります。起き上がりへのジャンプの着地をTickで見るときは、Meaty Timingの [`Landed`](#meaty-landed) を使ってください。
+`Show Jump In Trainer` は、P2への接触から自分の着地までを表示フレームで出します（v11.7.33.1まではTrainerタブ）。当てずに着地したときは記録しません。起き上がりへのジャンプの着地をTickで見るときは、Meaty Timingの [`Landed`](#meaty-landed) を使ってください。
 
 <a id="13-save"></a>
 ## 13. 保存・バックアップ・更新
@@ -1962,17 +2041,17 @@ Action Steps側の `Auto (10)` が、この表示では `Dash > 12t` となる�
 
 > 本書は対象版のソースコードとリリースノートを照合して作成しています。本書の手順そのものを、エミュレーター上で通して確かめたわけではありません。実機で確かめた内容は、リリースノートの各項目に記しています。練習レシピは、特定のキャラクター・組み合わせでの成功を保証するものではありません。
 
-- 文書更新：2026-12-22。エミュレーター上での手順の確認は含みません。
+- 文書更新：2026-12-24。エミュレーター上での手順の確認は含みません。
 - 比較対象のフォーク元：[`fc2`、92980a5](https://github.com/NBeing/VSAV_Training/tree/92980a561a10f81fdaf7c8e8b4e4b956bd1316c6)。最速入力の制約と既存トレーナーは[元のmenu.lua](https://github.com/NBeing/VSAV_Training/blob/92980a561a10f81fdaf7c8e8b4e4b956bd1316c6/scripts/menu.lua)、入力列の処理は[元のcontroller.lua](https://github.com/NBeing/VSAV_Training/blob/92980a561a10f81fdaf7c8e8b4e4b956bd1316c6/scripts/controller.lua)と照合。
 - 比較はソースに基づく機能・制御方式の確認。両版の実機比較および上記の永久コンボ定義の実行は本書作成時には未実施。永久コンボの例は開発者から提供された用途説明に基づく。
-- 対象：v11.7.38。項目名は2026-12-22に、本書に出てくる名前が対象版のスクリプトにあることを照合。最初の確認：[351e310（v11.7.16）](https://github.com/vampiresavior001/VSAV_Training/tree/351e31034a3e4eb067e60c4f74f17ec59277ca20)。
+- 対象：v11.7.41。項目名は2026-12-24に、本書に出てくる名前が対象版のスクリプトにあることを照合。最初の確認：[351e310（v11.7.16）](https://github.com/vampiresavior001/VSAV_Training/tree/351e31034a3e4eb067e60c4f74f17ec59277ca20)。
 - [README](../README.ja.md)／[日本語リリースノート](RELEASE_NOTES.ja.md)。
 - メニュー・設定：[menu.lua](../scripts/menu.lua)、[config.lua](../scripts/config.lua)。
 - 基本操作：[controller.lua](../scripts/controller.lua)、[position.lua](../scripts/position.lua)。
 - 記録：[recordingWizard.lua](../scripts/recordingWizard.lua)、[macro.lua](../scripts/macro.lua)。
 - ステップ・パターン：[actionSequenceEditor.lua](../scripts/actionSequenceEditor.lua)、[actionSequenceRunner.lua](../scripts/actionSequenceRunner.lua)。
 - AG／GC表示：[hud.lua](../scripts/hud.lua)、[guardCancel.lua](../scripts/guardCancel.lua)、[inputHistory.lua](../scripts/inputHistory.lua)、[gcStats.lua](../scripts/gcStats.lua)。
-- 測定：[tickData.lua](../scripts/tickData.lua)、[meatyTiming.lua](../scripts/meatyTiming.lua)、[framemeter.lua](../scripts/framemeter.lua)、[airGuardGap.lua](../scripts/airGuardGap.lua)。
+- 測定：[tickData.lua](../scripts/tickData.lua)、[meatyTiming.lua](../scripts/meatyTiming.lua)、[framemeter.lua](../scripts/framemeter.lua)、[airGuardGap.lua](../scripts/airGuardGap.lua)、[reversalTrainer.lua](../scripts/reversalTrainer.lua)、[unblockable.lua](../scripts/unblockable.lua)。
 - 左右の入れ替わり（10章F）：[inputOrientation.lua](../scripts/inputOrientation.lua)。
 
 今後の版で項目名や動作が変わった場合は、該当章と対象版を更新してください。

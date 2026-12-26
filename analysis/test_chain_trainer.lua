@@ -347,16 +347,6 @@ do
 	local agg = menu:find('checkbox_menu_item("Show Air Guard Gaps"', 1, true)
 	eq("Show Air Guard Gaps のすぐ上", at ~= nil and agg ~= nil and at < agg
 	   and not menu:sub(at, agg):find("_menu_item(", #row, true), true)
-	local hs = at and (at + #row)
-	local he = hs and menu:find('"),', hs, true)
-	local help = hs and he and menu:sub(hs, he - 1) or ""
-	local n, widest = 0, 0
-	for line in (help:gsub("\\n", "\n") .. "\n"):gmatch("(.-)\n") do
-		n = n + 1
-		if #line > widest then widest = #line end
-	end
-	eq("説明は 6 行", n, 6)
-	eq("説明の行は 79 文字以内", widest > 0 and widest <= 79, true)
 	eq("既定は Off (1)", dofile("config.lua").default_training_settings.chain_trainer, 1)
 	-- From x 104 its lines reach their boxes: hidden while it is on.
 	local hud = slurp("hud.lua")

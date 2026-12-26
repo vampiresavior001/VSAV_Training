@@ -956,7 +956,7 @@ elseif memory.readbyte(0xff8782) == 0x04 then
 		if memory.readbyte(0xFF8739) == 0x00 then
 		gui.text(260,52,"6,2,3 + Kick",fontcolor1,fontcolor2)
 		
-		if memory.readword(0xFF8505) == 0x0110 and memory.readbyte(0xFF872C) > 0 then
+		if memory.readword(0xFF8505) == 0x0110 and memory.readbyte(0xFF873C) > 0 then
 		gui.text(260,52,"6,2,3 + Kick",0x00FF00FF)
 		end
 				
@@ -1269,7 +1269,7 @@ elseif memory.readbyte(0xff8782) == 0x06 then
 		if memory.readbyte(0xFF8729) == 0x00 then
 		gui.text(210,52,"2,3,6 + Punch",fontcolor1,fontcolor2)
 
-		if memory.readword(0xFF8505) == 0x010A and memory.readbyte(0xFF871c) > 0 then
+		if memory.readword(0xFF8505) == 0x010A and memory.readbyte(0xFF872C) > 0 then
 		gui.text(210,52,"2,3,6 + Punch",0x00FF00FF)
 		end
 		
@@ -2805,7 +2805,7 @@ elseif memory.readbyte(0xff8782) == 0x0E then
 		gui.text(146,72," + KK",fontcolor1,fontcolor2)
 		end
 		
-	gui.text(232,64,"Luminous Illiuson",fontcolor1,fontcolor2)
+	gui.text(232,64,"Luminous Illusion",fontcolor1,fontcolor2)
 		if memory.readbyte(0xff8749) == 0x00 then
 		gui.text(240,72,"LP,LP,6,LK,HP",fontcolor1,fontcolor2)
 		
@@ -2907,7 +2907,7 @@ elseif memory.readbyte(0xff8782) == 0x0F then
 		if memory.readbyte(0xFF8709) == 0x00 then
 		gui.text(242,52,"6,2,3 + Punch",fontcolor1,fontcolor2)
 		
-		if memory.readword(0xFF8505) == 0x0104 and memory.readbyte(0xFF87C) > 0 then
+		if memory.readword(0xFF8505) == 0x0104 and memory.readbyte(0xFF870C) > 0 then
 		gui.text(242,52,"6,2,3 + Punch",0x00FF00FF)
 		end	
 		

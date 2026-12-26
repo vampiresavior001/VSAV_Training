@@ -534,7 +534,7 @@ do
 	eq("  開くと Cancel の上", cq ~= nil and cq:find("current_popup.selected_index = 6", 1, true) ~= nil, true)
 	eq("  スロットの行でそこへコピー", cq ~= nil and cq:find("_m.copy_quick_to_slot(_i)", 1, true) ~= nil, true)
 	eq("  左で戻る", cq ~= nil and cq:find("function _r:left() current_popup = nil end", 1, true) ~= nil, true)
-	eq("  開いた押しの続きでは決めない (15 フレーム)", cq ~= nil and cq:find("emu.framecount() - opened_at < 15", 1, true) ~= nil, true)
+	eq("  開いた押しの続きでは決めない (15 フレーム)", cq ~= nil and cq:find("return just_opened(opened_at)", 1, true) ~= nil, true)
 	eq("  その子に Coin Saves To (Own Slot / Playback Slot、既定 Own Slot)",
 	   menu:find('child_of("quick_recording", list_menu_item("Coin Saves To", training_settings, "coin_saves_to", { "Own Slot", "Playback Slot" }, 1,', 1, true) ~= nil, true)
 	eq("Play Recording の行は user_play (Play After Restore が覚える)", menu:find("globals.macroLua.user_play()", 1, true) ~= nil

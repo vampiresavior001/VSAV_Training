@@ -399,7 +399,17 @@ local function poke_special(move_value, move_strength)
 	end
 
 	memory.writebyte(0xFF8805, 0x00)
-	memory.writeword(0xFF8806, 0x0E00)
+	-- An EX move runs in $06 = 0x12, as its command starts it (0x03BA86 and the
+	-- like), not in the special's 0x0E. The routine is the same, but objects of
+	-- some moves end at once unless their owner's $06 is 0x12 (0x06CCF4,
+	-- 0x07A65C ...), and the EX flash comes back by itself only there. 0x02321C
+	-- does its start-up when $181 is 0.
+	if move_is_ex(move_value) then
+		memory.writebyte(0xFF8981, 0x00)
+		memory.writeword(0xFF8806, 0x1200)
+	else
+		memory.writeword(0xFF8806, 0x0E00)
+	end
 	-- FIX: was 0xFF87B5, which is P1+0x3B5. Every other write in this
 	-- function targets the dummy at P2 (0xFF8800+), so this one was
 	-- inconsistent - most likely a P1 address left unconverted. Corrected to
@@ -485,6 +495,14 @@ local function run_one_frame_special()
 	-- one place every call site funnels through, so no future call site can
 	-- reopen it by omission.
 	if move_is_pit_of_blame() then return end
+
+	-- A row may say itself that it must not be written now (charMoves.lua, in
+	-- front of get_moves_Anakaris): two of his reset the machine.
+	if selected_move.refusal ~= nil and selected_move.refusal() ~= nil then
+		debugKnockdownModule.mark_write("csp_refused", selected_move.value,
+			memory.readbyte(0xFF88A6))
+		return
+	end
 
 	local move_value = selected_move.value
 	local move_strength = globals.dummy.p2_reversal_strength
@@ -8484,8 +8502,14 @@ local function guardCancelCheck(run_dummy_input, macroLua_funcs)
 	-- What is left of should_reversal only gates the reactive fallback and some
 	-- bookkeeping, so the toggle changed nothing a user could see and could
 	-- only mislead. The kept behaviour is the one the default selected.
+	--
+	-- Two frames back is not always there. A state load takes the frame count
+	-- back and the history from before it goes with it, so on the second frame
+	-- after a restore only now and the one before exist; $174 rising on exactly
+	-- that frame stopped the script here.
 	local bulletproof_reversal = current.p2_reversal > 0 and prev.p2_reversal == 0 and
-									(prev.p2_status_1 == "Hurt or Block" or state_minus_2.p2_status_1 == "Hurt or Block")
+									(prev.p2_status_1 == "Hurt or Block" or
+									 (state_minus_2 ~= nil and state_minus_2.p2_status_1 == "Hurt or Block"))
 
 	local should_reversal = bulletproof_reversal
 	
@@ -8978,7 +9002,53 @@ local function guardCancelCheck(run_dummy_input, macroLua_funcs)
 	end
 end
 
+-- A STATE WAS SAVED, OR LOADED (the master's two savestate callbacks).
+--
+-- A load takes the game back, not what is kept here about the stun the dummy
+-- was in. Two things went wrong with a state saved while it was down or in
+-- stun, which is how a wake-up is practised:
+--
+--   * "this stun has had its attempt" (kd_armed, BLK.episode, prebuffer_used
+--     and the rest) is let go once the dummy stands free. Loaded from one stun
+--     straight into another it never stood free, so a restore made while the
+--     reversal was armed or on its way got no reversal in the pass after it.
+--   * what is read when the wake-up starts ($07 and $0a on the first Tick of
+--     $1a7, which pick its length) was read again from the middle of it.
+--
+-- So what was noted since that stun began is kept with the state, under the
+-- name the emulator hands both callbacks, and on a load the rest is put back to
+-- what it is while the dummy stands free - as every other restore finds it. A
+-- state from another session has nothing kept, and is read from where it is.
+GA.noted = {}
+function GA.on_save(slot)
+	if slot == nil then return end
+	GA.noted[slot] = { s07 = kd_start_07, s0a = kd_start_0a, zero_lg = BLK.zero_lg,
+	                   elec = hs_elec, elec_lg = hs_elec_b2_lg }
+end
+function GA.after_load(slot)
+	local _n = (slot ~= nil and GA.noted[slot]) or {}
+	kd_start_07, kd_start_0a = _n.s07, _n.s0a
+	hs_elec, hs_elec_b2_lg = _n.elec == true, _n.elec_lg
+	BLK.zero_lg = _n.zero_lg
+	kd_armed, kd_armed_by_land = false, false
+	arm_edge, hs_arm_edge = false, false
+	prebuffer_used, csp_pending, prev_in_stun = false, false, false
+	kd_set_motion_done(false)
+	BLK.edge, BLK.episode, BLK.prev158, BLK.lead, BLK.neutral = false, false, 0, nil, 0
+	hs_armed, hs_ready, hs_0c_armed, hs_throw_armed = false, false, false, false
+	hs_countdown, hs_arm_lg, hs_0c_lg, hs_last_deliver_f = nil, nil, nil, nil
+	hs_ready_wait = 0
+	pit_of_blame_armed, pit_of_blame_fired, pit_of_blame_air_seen = false, false, false
+	pit_of_blame_frames = -1
+	-- On their way when the state was loaded: into the game that is gone.
+	hs_flush_q, fast_press_q, fast_press_lg = {}, {}, nil
+	gc_delayed, pending_retry, pending_palette, pending_wakeup_flag_zero = nil, nil, nil, nil
+	seq_held_lever, seq_held_btn, seq_held_btn_until = nil, nil, nil
+end
+
 guardCancelModule = {
+	["registerSave"] = function(slot) GA.on_save(slot) end,
+	["registerLoad"] = function(slot) GA.after_load(slot) end,
 	-- A CHARACTER SELECT CLEARS THE GC COMMAND TRACE, as a restart would (user,
 	-- 2026-09-27): the one being collected and the one on screen.
 	["clear_trace"] = function()

@@ -620,7 +620,12 @@ function make_input_sequence(_stick, _button, _delay_type, _delay_num)
   elseif _stick == "PB-medium" then  _sequence = { {"MP"}, {}, {"MP"}, {}, {"MP"}, {}, {"MP"}, {}, {"MP"},{},{"MP"} }
   elseif _stick == "PB-heavy" then  _sequence = { {"HP"}, {}, {"HP"}, {}, {"HP"}, {}, {"HP"}, {}, {"HP"}, {} ,{"HP"} }
   elseif _stick == "PB-ascending" then _sequence = { {"LP"}, {"LK"}, {"MP"}, {"MK"}, {"HP"},{"HK"} }
-  elseif _stick == "PB-descending" then _sequence = { {"HP"}, {"HP"},{"MP"},{"MK"}, {"LP"},{"LK"} }
+  -- SIX DIFFERENT BUTTONS, OR IT IS NOT SIX PRESSES. These two put no blank
+  -- between the entries, so a button repeated on the next Tick is one button
+  -- held: no new edge, and the game counts edges ($126, 0x027606). The second
+  -- entry here was HP again instead of HK, so Descending made five presses where
+  -- the menu says six, and the sixth is the one that always pushes.
+  elseif _stick == "PB-descending" then _sequence = { {"HP"}, {"HK"},{"MP"},{"MK"}, {"LP"},{"LK"} }
   end
 
   if _delay_type == "delay_before" then

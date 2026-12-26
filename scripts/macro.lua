@@ -535,7 +535,11 @@ local function loop_menu_hold_active()
 	local repeats = loop_pending or loopmode or
 	                (globals ~= nil and globals.options ~= nil and
 	                 globals.options.looped_playback == true)
-	return repeats and emu.framecount() < loop_menu_hold_until
+	-- More than the hold itself still to go: a state load has set the count back
+	-- since (emu.framecount() is part of the state). The hold is over then; read
+	-- as it stands it would last as long as the play the load went back over.
+	local left = loop_menu_hold_until - emu.framecount()
+	return repeats and left > 0 and left <= LOOP_MENU_CLOSE_HOLD
 end
 
 local function p2_can_act()
@@ -1714,7 +1718,17 @@ macroLuaModule = {
 		-- Named states (the tool's "current_recording") arrive here as a string
 		-- and loadscriptdata only takes a numbered slot. There is no macro data
 		-- attached to those anyway, so leave what is in flight alone.
-		if type(slot) ~= "number" then return end
+		--
+		-- The emulator's own slots arrive as strings too (FBNeo luasav.cpp), so
+		-- this is where its Load State ends up. A playback's place is counted
+		-- from emu.framecount() and the load has just set that back: left as it
+		-- was, the playback stood still, the last keys held down, until the
+		-- count had caught up again. Counted from here, it goes on: the next
+		-- frame's count is the first one its next frame is due on.
+		if type(slot) ~= "number" then
+			if playing then framediff = emu.framecount() + 1 - frame end
+			return
+		end
 		if mame then
 			framediff = savestate.loadscriptdata(slot)
 			if playing and not framediff then

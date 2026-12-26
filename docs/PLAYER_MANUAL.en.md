@@ -6,7 +6,7 @@ This guide explains how to use VSAV_Training, a Vampire Savior training mode for
 
 This guide uses **PB (Push Block)**, matching the English UI. Menu options are shown by their on-screen names, such as `Show PB Counter`.
 
-For **v11.7.38 / Fightcade 2's FBNeo / Japanese `vsavj` (970519 Japan)**. Installation instructions are for Windows. Unless stated otherwise, you control P1 and the dummy is P2.
+For **v11.7.41 / Fightcade 2's FBNeo / Japanese `vsavj` (970519 Japan)**. Installation instructions are for Windows. Unless stated otherwise, you control P1 and the dummy is P2.
 
 [New here? Start with installation](#02-install) · [Practice defense: PB / GC](#sasquatch-pb-tutorial) · [Test offense: wake-up pressure](#wakeup-pressure-drill) · [Scope and verification](#verification-scope)
 
@@ -73,6 +73,7 @@ The distinction is **the precision of reproduced actions and the detail availabl
   - [11.5 Action Timeline](#action-timeline)
   - [11.6 Air Guard Gaps](#air-guard-gaps)
   - [11.7 Chain Trainer](#chain-trainer)
+  - [11.8 Reversal Trainer](#reversal-trainer)
 
 **Appendix**
 
@@ -97,6 +98,7 @@ The distinction is **the precision of reproduced actions and the detail availabl
 | Track your GC success rate on the 1P and 2P sides | `Show GC Stats` | [Section 9.4](#gc-stats) |
 | Defend against offense with varied timing | `Random Start Wait`, `Random Delay` | [4.4](#dummy-button-timing) |
 | Examine interrupts and landing after air guarding | Air Guard Gaps | [11.6](#air-guard-gaps) |
+| See how many Ticks early or late your reversals are | Reversal Trainer | [11.8](#reversal-trainer) |
 
 **Test your offense**
 
@@ -108,6 +110,7 @@ The distinction is **the precision of reproduced actions and the detail availabl
 | Measure how long a setup takes | Action Timeline | [11.5](#action-timeline) |
 | Retry the same situation | Save and restore a state | [5.5](#save-state) |
 | Study option selects on a side switch | `Auto-Flip Inputs on Side Switch` | [Section 10.F](#side-switch-os) |
+| Check whether an attack hit unblockably | `Show Unblockable` | [11.9](#show-unblockable) |
 
 **Practice command inputs**
 
@@ -255,14 +258,16 @@ Start the copied training installation. Before proceeding, confirm that `Disable
 | Context | Controls |
 |---|---|
 | Tab names at the top | Left/right switches tabs; up/down moves to the item list |
-| Item list | Up/down selects an item; left/right changes its value |
+| Item list | Up/down selects an item; left/right changes its value; HP returns to the tabs at the top |
 | Items with a detail screen | Right or LP opens it; follow the control guide at the bottom |
 | Ordinary settings | MP resets that item to its default |
 | Open/close menu | `Lua Hotkey 1` |
 
 LP/MP/HP mean light/medium/heavy punch; LK/MK/HK mean light/medium/heavy kick.
 
-Moving beyond either end of a list returns to the tab selection. MP has different meanings in different screens: it toggles a pattern's selection in Action Patterns and restarts recording from the recording confirmation screen. Follow the on-screen control guide.
+Items are listed in one column, with the help text for the selected item on the right. On a tab with more items than fit, the list scrolls with the cursor; the bar beside it shows which part you are looking at.
+
+Moving beyond either end of a list also returns to the tab selection. Holding up or down stops there; let go and press again to move back into the list. On `Dummy > Position`, HP does something else: it reapplies the arrangement and closes the menu. MP has different meanings in different screens: it toggles a pattern's selection in Action Patterns and restarts recording from the recording confirmation screen. Follow the on-screen control guide.
 
 An indented row is a setting of the nearest less-indented row above it, its parent. Most such rows appear or disappear with the parent's value (for example, `Frame Meter = yes` displays three additional settings indented beneath it).
 
@@ -352,7 +357,7 @@ Keep Sasquatch as the dummy, as set in Step 1.
 
    The imported pattern is already saved. You do not need the save procedure in Step 6.
 
-   ![The Dummy tab after the import: Reversal Action Patterns : Sasquatch : 1 saved, 1 ticked](images/tut_patterns_imported.png)
+   ![The Dummy tab after the import: Reversal Action Patterns : Sasquatch : 1/1 (1 of 1 saved is ticked)](images/tut_patterns_imported.png)
 
 <a id="tutorial-check"></a>
 Close the menu, make Sasquatch block a ground attack from P1, then immediately block his response.
@@ -475,7 +480,7 @@ After practicing one response at a time, change these `Dummy` settings:
 
 ![Loop Steps : yes and Loop Wait : Auto (Landing), with the description of both Auto choices](images/tut_loop_landing.png)
 
-`Loop Wait` is the row after `Loop Steps`. When the tab shows many rows, both rows move to the top of the right-hand column (`Loop Wait` sits beside `Pose` in the image).
+`Loop Wait` is indented directly under `Loop Steps`.
 
 Close the menu and make the dummy block another attack to start the first response. **Enabling Loop alone does not start the first pass.**
 
@@ -646,12 +651,14 @@ Ordinary throws and ordinary hitstun are not covered. Among special hit reaction
 | `None` | No automatic guard. A backward `Pose` can still cause blocking through that held input |
 | `Stand Block` | Holds back when an attack approaches; does not automatically choose low blocking |
 | `All Guard` | Crouches for lows, stands for overheads/jump attacks and follows `Pose` for attacks blockable either way. Against Bishamon's Enma Seki it crouches from the move's start (the stone that hits shows up only just before it hits) |
-| `Auto Guard` | Directly uses the game's guard flag, including in normally unblockable situations. Do not use it to validate unblockables |
+| `Auto Guard` | Directly uses the game's guard flag. It blocks without holding back, and standing or crouching does not matter, so do not use it to validate unblockables |
 | `Push Block (All Light / Medium / Heavy)` | Blocks like `All Guard` and performs a push block of the selected strength |
 | `After Hit Guard` | Takes the first hit, then blocks like `All Guard`. A gap in a combo gets blocked, so you can check whether it really connects |
 | `First Guard Only` | Blocks only the first attack like `All Guard`, then takes the rest |
 
 For consistent testing with `Stand Block`, `All Guard` or `Push Block (All …)`, set `Random Guard % = 100%`. PB selected under `Guard` can be combined with the counter-action settings below.
+
+`Random Guard %` is rolled once when an attack comes in reach. The next attack gets a new roll once the guard has ended, or once the dummy has been able to act with nothing in reach for 12 Ticks.
 
 `After Hit Guard` and `First Guard Only` count every attack that connects, whether it hits or is blocked. The count resets 12 Ticks after the dummy can act again, and the next attack is treated as the first one (attacks that connect while the dummy itself is attacking are not counted, and the reset waits while the attacker is still in an attack). While either is selected, the `Random Guard %` row is hidden.
 
@@ -668,7 +675,7 @@ Here the cursor is on `Guard Action Type`: the `Random Guard Action %` row below
 
 **`Random Start Wait` varies when the response starts.** It is in Ticks, 0–60, directly under `Random Guard Action %`. Each execution draws an integer from 0 up to the setting; the same value can occur consecutively. `0` adds no wait from this setting and preserves the timing set elsewhere. Button Wait and each step's Wait or Random Delay still apply.
 
-It applies to every Reversal and Counter Attack type (Specified, Character Specific, Recording, Action Steps, Action Patterns) and to each `Loop Steps` pass. Guarding, Push Block, guard cancel and throw tech never wait. **A response whose initial draw is above 0 begins its input once the dummy can act.** Even with a small draw, the motion takes time to enter, so the move does not necessarily activate exactly that many Ticks later than it would without the random wait.
+It applies to every Reversal and Counter Attack type (Specified, Char. Specific, Recording, Action Steps, Action Patterns) and to each `Loop Steps` pass. Guarding, Push Block, guard cancel and throw tech never wait. **A response whose initial draw is above 0 begins its input once the dummy can act.** Even with a small draw, the motion takes time to enter, so the move does not necessarily activate exactly that many Ticks later than it would without the random wait.
 
 The row is hidden for `None`, `Guard Cancel` and `Push Block`. It shares its setting with `Random Start Wait` on the Recording tab.
 
@@ -684,10 +691,12 @@ The row is hidden for `None`, `Guard Cancel` and `Push Block`. It shares its set
 | `PB Recording` | Plays a recording after PB; choose how the dummy enters the push block with `Push Block Type (PB Recording)` |
 | `Reversal - Action Steps` | Runs the edited sequence of steps |
 | `Reversal - Action Patterns` | Selects and runs a checked saved pattern |
-| `Reversal - Character Specific` | Activates a character-specific move through internal state changes, rather than normal command input |
-| `Counter Attack - Character Specific` | Legacy character-specific response with an on-screen crash warning; prefer Specified or Steps for ordinary practice |
+| `Reversal - Char. Specific` | Activates a character-specific move through internal state changes, rather than normal command input |
+| `Counter - Char. Specific` | Legacy character-specific response with an on-screen crash warning; prefer Specified or Steps for ordinary practice |
 
-**Move and strength for Character Specific.** Both `Character Specific` types use `P2 Reversal List` for the move and `Reversal Strength` (`Light` / `Medium` / `Heavy` / `ES`) for its strength. Throws cannot be done with `Light`. Use `ES` for EX moves.
+**Move and strength for Char. Specific (character-specific moves).** Both `Char. Specific` types use `P2 Reversal List` for the move and `Reversal Strength` (`Light` / `Medium` / `Heavy` / `ES`) for its strength. Throws cannot be done with `Light`. Use `ES` for EX moves.
+
+An orange move row means nothing will come out as things stand. Put the cursor on the row to see why at the bottom of the screen (for example, Anakaris's `Spell of Turn - OUT` only comes out while he holds an absorbed projectile). On Q-Bee's wake-up no move comes out, whichever you choose: she has no reversal there.
 
 <a id="beast-cannon-turn"></a>
 **Turning Gallon's Beast Cannon.** When the dummy is Gallon (Dark Gallon included) and `Guard Action Type = Guard Cancel`, the rows `Beast Cannon Turn 1` to `Turn 4` appear under `GC Input Delay (Ticks)`. They steer the Beast Cannon performed as the guard cancel by entering the chosen direction (any of eight) plus LP.
@@ -798,7 +807,7 @@ Recording and playback operate in displayed frames, so they do not reproduce inp
 - The `P1 Coin` presses that start and finish a recording are not recorded. A recording with no input is not saved, and the previous one stays.
 - A recording in progress is discarded, and control returns to P1, if you set `Quick Recording = no`, change the dummy character or start Recording Wizard, or if the match ends or an emulator savestate is loaded.
 - While recording, the dummy's automatic actions such as guarding and counters are off.
-- With `Recording > Recording P1 Guard = Auto Guard`, P1 (the side you are not controlling) guards with the game's Auto Guard while you record (default `Off`). Use it to record strings against a blocking opponent. It sends no input, so P1's inputs stay out of the recording. It also works with Recording Wizard, and P1 stops guarding when the recording ends. Auto Guard also blocks what normally cannot be blocked. It does not block throws.
+- With `Recording > Recording P1 Guard = Auto Guard`, P1 (the side you are not controlling) guards with the game's Auto Guard while you record (default `Off`). Use it to record strings against a blocking opponent. It sends no input, so P1's inputs stay out of the recording. It also works with Recording Wizard, and P1 stops guarding when the recording ends. Auto Guard blocks without holding back, and standing or crouching does not matter. It does not block throws.
 
 | Under `Quick Recording` | What it does |
 |---|---|
@@ -868,6 +877,7 @@ You can also save and restore states from the Recording menu. During a match, op
 - Only one state is kept. Choosing characters again makes the previous one unusable (even if you pick the same pair). A state saved with other characters or at another game speed is not restored either.
 - You can save during recording playback, partway through Action Steps or Specified actions, and while Auto Mash holds a grab. Whatever is running keeps running. Only the game state at that moment is saved, not how far the playback or the steps had progressed. A dummy in the middle of a move is saved in that pose.
 - Restoring first stops whatever is running, such as playback or Action Steps. Action Steps start again from the beginning on the next trigger after the restore.
+- Wherever you restore from, the dummy starts from the conditions the state was saved in. Random settings such as `Random Guard %`, `Random Guard Action %` and `Random Start Wait` are rolled again on every restore.
 - With `Play After Restore = yes`, what plays is what you played last: the `Playback Slot` slot or the Coin recording. That covers `Volume Down`, `Play Recording`, `Play Quick Recording` and the playback after a Coin recording, not the dummy's Recording counters. After choosing characters again, nothing starts until you play something. `Random Start Wait` and `Looped Playback` apply as usual, and loops do not restore the state.
 - Saving and restoring are unavailable while recording, during Recording Wizard, while the Action Steps editor is open, during a position reset or outside a match.
 - Pressing `Volume Up` once with the menu open also closes the menu, then restores. With nothing saved, the menu stays open.
@@ -1425,7 +1435,7 @@ At Turbo 3, some displayed frames contain two Ticks of game processing. You cann
 | Tick Data, Action Timeline, Frame Meter | Recording/playback and recording `Loop Interval (Frames)` |
 | Action Steps Wait, Loop Wait, Random Start Wait, Button Wait, Random Delay | Show Jump In Trainer |
 | PB/GC windows and histories | Show Dashes Interval, Show Dash Time |
-| Air Guard Gaps, Frame Trap Trainer | Dash Attack Cancel / Attack Dash Gap Trainer |
+| Air Guard Gaps, Frame Trap Trainer, Chain Trainer, Reversal Trainer | Dash Attack Cancel / Attack Dash Gap Trainer |
 
 Match the measured side, game speed and units before comparing numbers.
 
@@ -1522,9 +1532,9 @@ On a wake-up, the row also shows how many Ticks after the opponent's reversal Ti
 - Air specials (their landing has recovery) and a jump that was in the air when you knocked the opponent down are not counted. Landings more than 30 Ticks before or after the reversal Tick are not shown.
 - It says nothing about a guard cancel against a jump attack they blocked.
 
-The readout appears between the basic Tick Data and Action Timeline. `Show Meaty Timing` (on by default) appears as an indented setting beneath `Tick Data` on the `Trainer` tab when Tick Data is on. The help text at the bottom of the menu sums up how to read the row.
+The readout appears between the basic Tick Data and Action Timeline. `Show Meaty Timing` (on by default) appears as an indented setting beneath `Tick Data` on the `Trainer` tab when Tick Data is on. The help text on the right of the menu sums up how to read the row.
 
-![On the Trainer tab, Show Meaty Timing is indented under Tick Data, with its help text at the bottom](images/meaty_timing_menu.png)
+![On the Trainer tab, Show Meaty Timing is indented under Tick Data, with its help text on the right](images/meaty_timing_menu.png)
 
 <a id="meaty-timing-strategy"></a>
 #### Choose your attack and timing based on the opponent's response
@@ -1769,7 +1779,52 @@ In this example P1's Anakaris hit Morrigan with a dash LK (`D.LK`), linked into 
 
 </details>
 
-### 11.8 Other trainers
+<a id="reversal-trainer"></a>
+### 11.8 Reversal timing: Reversal Trainer
+
+**This feature shows how many Ticks early or late your reversal was, against the first Tick the move can come out on.** It covers wake-ups, and recovering from a block, a hit, an air hit or a throw escape.
+
+Set `Trainer > Reversal Trainer` to the side whose timing you want to see, `P1` or `P2`. Press a button or enter a dash around the end of a recovery and a line appears at the top left of the screen.
+
+```
+Reversal P1    early|late
+Wake-up SP   ....P..|.......  -3t
+Guard   LP   .......|.P.....  +2t
+Hit     SP   .......P.......   0t
+```
+
+In this example the special on wake-up was 3 Ticks early and did not come out, the LP after a block was 2 Ticks late, and the special after a hit came out on the first possible Tick.
+
+**`0t` is the first Tick the move can come out on.** Minus is early, plus is late. `0t` is green, up to 2 Ticks away yellow, anything further red.
+
+| Move | The press that reads `0t` |
+|---|---|
+| Specials, ES and EX moves (`SP`) | The command's button on the reversal Tick, the one with the magenta top edge on Frame Meter ([11.4](#frame-meter)) |
+| Normals and throws (`LP` to `HK`), Dark Force (`DF`), dashes (`Dash`) | One Tick later. They cannot come out on the reversal Tick |
+
+There are two exceptions. On Q-Bee's wake-up, specials share the same `0t` Tick as every other action. Bishamon's Kienzan does not come out on the reversal Tick, so its `0t` is one Tick later.
+
+| Display | Meaning |
+|---|---|
+| `Wake-up` / `Guard` / `Hit` / `Air` / `Throw` | Wake-up / after a block / after a hit / recovering from an air hit / after a throw escape |
+| The bar | One character per Tick, with `0t` in the middle. Left is early, right is late |
+| `P`, `K` | Your presses. The one the number is for is colored by strength (light blue for light, yellow for medium, red for heavy); the others are gray |
+| `D` | A dash input |
+| `S` | A special that came out without a press (such as the dummy's `Reversal - Char. Specific`) |
+| `<`, `>` | A press outside the bar, 8 Ticks or more away |
+| `?` after the number | The command was completed but no move came out (not enough meter, for example) |
+
+- **If you meant to do a special and the line reads `LP` to `HK`, the command was not completed.** A direction was missed or its time ran out.
+- A special pressed too early to come out still counts as `SP`, as long as its command was completed.
+- With several presses, a completed special is judged first; otherwise the button or dash nearest to `0t`.
+- Presses up to 12 Ticks before and after are considered. If there were none, no line appears.
+- Presses during the push block and guard cancel windows are not counted. Blockstun that ended in a guard cancel, and air guards, make no line.
+- Up to six lines are kept; the oldest is removed first. The lines stay after you restore a state ([5.5](#save-state)).
+- With other displays at the top left, it goes below them.
+
+The Tick used for `0t` was measured on 373 of the dummy's wake-ups. With a player's own presses on wake-up, it has been verified in-game that a special comes out on `0t` and never before it. Other recoveries have not been verified with a player's own presses yet. Set it to `P2` to watch the dummy: with every wait at 0, its reversals read `0t`.
+
+### 11.9 Other trainers
 
 | Option | What it measures |
 |---|---|
@@ -1779,8 +1834,32 @@ In this example P1's Anakaris hit Morrigan with a dash LK (`D.LK`), linked into 
 | `Show Dash Time` | Dash duration in displayed frames |
 | `Show Dash Attack Cancel Trainer` | Displayed frames from dash start to attack start |
 | `Show Attack Dash Gap Trainer` | Displayed frames from attack recovery to dash start |
+| `Show Unblockable` | Whether the attack that hit was unblockable ([below](#show-unblockable)) |
 | `Show Short Hop Counter (Sas)` | Consecutive Sasquatch short hops |
 | `Show Bishamon UBK Trainer` | Standing/crouching unblockable-range aid on P2 for the supported Bishamon moves, with a line on the ground for learning it from the shadows ([below](#bishamon-ubk)) |
+
+<a id="show-unblockable"></a>
+#### Check whether an attack hit unblockably
+
+**`Show Unblockable`** puts a green `Unblockable` over the side an attack has hit, but only when the game did not let it guard that attack. It works for every character and move, on P1 and P2. It does not look the move up in a list; it applies the game's own guard rules to every hit, so an attack that could be guarded this time, because the spacing or the timing was off, shows nothing.
+
+The moves on the [Japanese strategy wiki's list of unblockables](https://seesaawiki.jp/vswiki/d/%A1%DA%B6%A6%C4%CC%A1%DB%A5%AC%A1%BC%A5%C9%C9%D4%C7%BD%B9%B6%B7%E2) are expected to show up as follows.
+
+| When it appears | Moves on the wiki's list |
+|---|---|
+| **Hit before a guard pose could be taken.** The game never allowed the pose since that side could act (or for 10 Ticks or more, if it could act all along) | Gallon's Mirage Body (the clone's first attack) and ES Beast Cannon turned straight down. Bulleta's Cheer & Fire (normal version, every hit after the first). Bishamon's ES Karame Dama, air Karame Dama and Enma Seki. The end of Zabel's jumping LK (the last 3 of its 6 active frames). Lilith's Gloomy Puppet Show (against Q-Bee and Zabel). Anakaris's jumping kicks and Pharaoh moves |
+| **Hit when the pose was dropped with back still held** | Lei-Lei's Tenraiha (the last iron ball). Also the end of Zabel's jumping LK against an opponent who was already in the pose |
+| **The attack is of a kind that cannot be guarded** | Aulbath's Water Jail |
+| **Hit while guarding at the right height** | Sasquatch's Big Trap |
+
+- An attack that could have been guarded and simply was not shows nothing. The same goes for a low against a standing guard and an overhead against a crouching one.
+- Throws, the later hits of a combo and a ground attack that hits an opponent in the air show nothing. In the air, Water Jail aside, the word appears only if that side could never have guarded since it could act.
+- The word stays until that side is next hit, guards or is thrown. Restoring a state clears it.
+- The game decides at random on every Tick whether P1 or P2 is processed first. On the one Tick at the edge, the same spacing and timing can therefore be guardable one time and not the next. `Unblockable` follows what happened that time.
+
+Zabel's jumping LK (against an opponent already in the pose) and ES Karame Dama have been verified in-game to show up as the table says. Which row the other moves fall under is inferred from the ROM and the wiki's descriptions, and has not been verified in-game yet. Why Big Trap cannot be guarded is not known, so it may show nothing against an opponent who was not guarding.
+
+**To check that it is right:** with `Dummy > Guard = None` and `Dummy > Pose = Back`, the dummy holds back all the time (use `Down Back` for lows). If every hit shows `Unblockable` and nothing it guards does, it is right. The dummy walks backwards, so try it in the corner. Do not use `Guard = Auto Guard`: it blocks without holding back, and standing or crouching does not matter ([4.1](#dummy-guard-mode)).
 
 <a id="bishamon-ubk"></a>
 #### Learn Bishamon's unblockable spacing from the shadows
@@ -1794,7 +1873,7 @@ A line is also drawn on the ground at the height of your own shadow, marking whe
 3. Set it back to `yes` and check your result against the text and the line.
 
 - The line does not draw an extra shadow; it overlaps only the tip of your shadow once you are in range. What you memorize is the two characters' shadows, which remain when the aid is off.
-- It shows whether the spacing is within the table's range. It does not check whether the unblockable actually worked.
+- It shows whether the spacing is within the table's range. It does not check whether the unblockable actually worked; [`Show Unblockable`](#show-unblockable) does.
 - Morrigan and Lilith have no range in the table, so there is no line. Q-Bee's standing and crouching ranges are for different moves, so they are not merged into green: blue (upper) and yellow (lower) are drawn as two lines.
 - No line is drawn while either character is in the air, has no shadow or has no push box. The text and the white ends follow the push box distance on each frame, so during a move they can disagree with the line.
 
@@ -1835,7 +1914,7 @@ Child options are hidden when their parent is OFF. The GC input bar requires `Sh
 
 ### 12.2 Life, Dark Force and speed
 
-- `Gauge`: separate P1/P2 `Max Life`, `Refill Timer (seconds)` and `Infinite Dark Force`. Turn infinite DF OFF to let it end.
+- `Gauge`: separate P1/P2 `Max Life`, `Refill Timer (seconds)` and `Infinite Dark Force`. `Refill Timer (seconds)` is how many seconds after a hit or a block ends the life comes back. If the character is being hit, blocking, knocked down or held in a throw at that moment, it comes back once that is over. Turn infinite DF OFF to let it end.
 - `Game > Game Speed`: 0 is Normal; 1–3 are Turbo. Default is 3.
 - `Game > BGM On`: after changing it, return through character select for it to take effect.
 - `Game > Mute Idle Sounds`: stops the voice and sound effects a character repeats while idle, such as Gallon's growl and Jedah's dripping. The idle animation still plays, and attack, guard and hit sounds and BGM stay. Applies to both P1 and P2; off by default. It covers the idle sounds of Gallon, Dark Gallon, Jedah, Victor and Bulleta (crouching idle).
@@ -1863,7 +1942,7 @@ These options show values straight from the game.
 
 `Knockdown Logger` writes diagnostic logs under `scripts/reversal_logs`, including air-guard situations. `Show Pursuit Indicator` is explicitly marked incomplete; do not rely on it as a definitive OTG eligibility indicator.
 
-`Show Jump In Trainer` shows the displayed frames from contact with P2 to your landing (on the Trainer tab up to v11.7.33.1). Known bug: landing without hitting anything can still record a gap. For a jump on a wake-up, Meaty Timing's [`Landed`](#meaty-landed) gives the landing in Ticks.
+`Show Jump In Trainer` shows the displayed frames from contact with P2 to your landing (on the Trainer tab up to v11.7.33.1). A landing that touched nothing is not recorded. For a jump on a wake-up, Meaty Timing's [`Landed`](#meaty-landed) gives the landing in Ticks.
 
 <a id="13-save"></a>
 ## 13. Saving, backups and updates
@@ -1965,17 +2044,17 @@ For reports, include version, P1/P2 characters, which character is on each side,
 
 > This manual was checked against the target version's source code and release notes. The procedures in it were not run through in an emulator as a whole. What was confirmed in the game is noted in each release-notes entry. Example drills do not guarantee success with every character or setup.
 
-- Documentation updated: 2026-12-22. This does not include running the procedures in an emulator.
+- Documentation updated: 2026-12-24. This does not include running the procedures in an emulator.
 - Upstream comparison: [`fc2`, 92980a5](https://github.com/NBeing/VSAV_Training/tree/92980a561a10f81fdaf7c8e8b4e4b956bd1316c6). Earliest-input limitations and existing trainers were checked in [upstream menu.lua](https://github.com/NBeing/VSAV_Training/blob/92980a561a10f81fdaf7c8e8b4e4b956bd1316c6/scripts/menu.lua), and input delivery in [upstream controller.lua](https://github.com/NBeing/VSAV_Training/blob/92980a561a10f81fdaf7c8e8b4e4b956bd1316c6/scripts/controller.lua).
 - The comparison covers source-level features and control methods. An emulator A/B comparison and execution of the infinite-combo definitions were not performed while preparing this manual. The infinite-combo examples reflect use cases supplied by the developer.
-- Fork version: v11.7.38. On 2026-12-22 the labels used in this manual were checked against the target version's scripts. First checked at [351e310 (v11.7.16)](https://github.com/vampiresavior001/VSAV_Training/tree/351e31034a3e4eb067e60c4f74f17ec59277ca20).
+- Fork version: v11.7.41. On 2026-12-24 the labels used in this manual were checked against the target version's scripts. First checked at [351e310 (v11.7.16)](https://github.com/vampiresavior001/VSAV_Training/tree/351e31034a3e4eb067e60c4f74f17ec59277ca20).
 - [English README](../README.md) / [English release notes](RELEASE_NOTES.md).
 - Menus/settings: [menu.lua](../scripts/menu.lua), [config.lua](../scripts/config.lua).
 - Controls: [controller.lua](../scripts/controller.lua), [position.lua](../scripts/position.lua).
 - Recording: [recordingWizard.lua](../scripts/recordingWizard.lua), [macro.lua](../scripts/macro.lua).
 - Steps/patterns: [actionSequenceEditor.lua](../scripts/actionSequenceEditor.lua), [actionSequenceRunner.lua](../scripts/actionSequenceRunner.lua).
 - PB/GC displays: [hud.lua](../scripts/hud.lua), [guardCancel.lua](../scripts/guardCancel.lua), [inputHistory.lua](../scripts/inputHistory.lua), [gcStats.lua](../scripts/gcStats.lua).
-- Measurements: [tickData.lua](../scripts/tickData.lua), [meatyTiming.lua](../scripts/meatyTiming.lua), [framemeter.lua](../scripts/framemeter.lua), [airGuardGap.lua](../scripts/airGuardGap.lua).
+- Measurements: [tickData.lua](../scripts/tickData.lua), [meatyTiming.lua](../scripts/meatyTiming.lua), [framemeter.lua](../scripts/framemeter.lua), [airGuardGap.lua](../scripts/airGuardGap.lua), [reversalTrainer.lua](../scripts/reversalTrainer.lua), [unblockable.lua](../scripts/unblockable.lua).
 - Side switches (10.F): [inputOrientation.lua](../scripts/inputOrientation.lua).
 
 When labels or behavior change in a later version, update the affected sections and reference version.

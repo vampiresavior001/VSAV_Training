@@ -62,12 +62,12 @@ local function drawn(e, selected)
 	gui.text = function() end
 	return got
 end
--- 凡例の行 (y=199) に右寄せで出る警告。右端 350 は menu.lua の
--- _menu_box_right - 10。
+-- 凡例の行 (y=199) に右寄せで出る警告。右端は menu.lua の menu_layout.right - 10。
+local RIGHT = menu_layout.right - 10
 local function warning_on(e)
 	local got = nil
 	gui.text = function(x, y, t, c) got = { x = x, y = y, t = t, c = c } end
-	draw_entry_warning(e, 350, 199)
+	draw_entry_warning(e, RIGHT, 199)
 	gui.text = function() end
 	return got
 end
@@ -105,9 +105,9 @@ local w = warning_on(guard_row)
 want("Guard の行で理由が出る", w and w.t, "Random Guard % is 0%: the dummy never blocks.")
 want("理由はオレンジ", w and w.c, ORANGE)
 want("理由は凡例の行", w and w.y, 199)
-want("右寄せで枠内 (x + 幅 = 350)", w and (w.x + #w.t * 4), 350)
--- 凡例は "MP: Reset to default"。x=33 から 20 字 = 113 まで。重ならないこと。
-want("凡例と重ならない", w ~= nil and w.x > 33 + #guard_row:legend() * 4 + 4, true)
+want("右寄せで枠内 (x + 幅 = 右端)", w and (w.x + #w.t * 4), RIGHT)
+-- 凡例は "MP: Reset to default"。行と同じ x から 20 字。重ならないこと。
+want("凡例と重ならない", w ~= nil and w.x > menu_layout.x + #guard_row:legend() * 4 + 4, true)
 want("確率の行でも同じ理由", warning_on(block) and warning_on(block).t, w and w.t)
 want("カーソル下は選択色 (括弧と凡例の行が言う)", drawn(block, true).c ~= ORANGE, true)
 training_settings.guard = STAND
@@ -140,7 +140,7 @@ for _, a in ipairs({ 2, 3, 6, 11, 12 }) do
 		_w and _w.t, "Random Guard Action % is 0%: it never runs.")
 end
 local wa = warning_on(type_row)
-want("右寄せで枠内", wa and (wa.x + #wa.t * 4), 350)
+want("右寄せで枠内", wa and (wa.x + #wa.t * 4), RIGHT)
 want("凡例と重ならない", wa ~= nil and wa.x > 33 + #type_row:legend() * 4 + 4, true)
 want("確率の行でも同じ理由", warning_on(action) and warning_on(action).t, wa and wa.t)
 training_settings.guard_action = 1
@@ -160,7 +160,7 @@ want("理由も出さない", warning_on(tech), nil)
 print("[5] 実際の描画 - メニューの凡例の行から呼んでいる")
 local src = io.open("menu.lua"):read("*a")
 want("凡例の後で draw_entry_warning を呼ぶ",
-	src:find("draw_entry_warning(menu[main_menu_selected_index].entries[sub_menu_selected_index],", 1, true) ~= nil, true)
+	src:find("draw_entry_warning(_selected_entry, _layout.right - 10, _layout.bottom - 8)", 1, true) ~= nil, true)
 
 print(fails == 0 and "\n全て通った" or ("\n" .. fails .. " 件 NG"))
 os.exit(fails == 0 and 0 or 1)

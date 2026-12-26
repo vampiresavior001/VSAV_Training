@@ -141,6 +141,8 @@ local default_training_settings = {
   display_frame_trap_trainer = false,
   show_projectile_count_limiter = false,
   display_bishamon_ubk_trainer = false,
+  -- Show Unblockable, on the Trainer tab (unblockable.lua).
+  display_unblockable = false,
   -- Use Savestate Upon Recording: gone in v11.7.28 (trainingState.lua). Kept so
   -- an old settings file reads cleanly; nothing reads it.
   use_recording_savestate = false,
@@ -186,6 +188,9 @@ local default_training_settings = {
   -- Chain Trainer, on the Trainer tab: 1 Off, 2 P1, 3 P2 - the side measured,
   -- whichever one is being controlled (chainTrainer.lua).
   chain_trainer = 1,
+  -- Reversal Trainer, on the Trainer tab: 1 Off, 2 P1, 3 P2 - the side whose
+  -- reversals are timed (reversalTrainer.lua).
+  reversal_trainer = 1,
   display_jump_in_trainer = false,
   game_speed = 3,
   bgm_on = false,

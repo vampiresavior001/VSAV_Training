@@ -125,11 +125,15 @@ local strike_totals = {
   [P2] = { body = 0, proj = 0 },  -- P2 (or its projectile) striking P1
 }
 local strike_hooked = false
+-- Told of each strike on a player as it is found, with the object striking
+-- (whatever it is) and the player struck: for unblockable.lua, which sets it.
+M.strike_listener = nil
 local function on_strike()
   local _a6 = (memory.getregister("m68000.a6") or 0) % 0x1000000
   local _a1 = (memory.getregister("m68000.a1") or 0) % 0x1000000
   local _by = (_a1 == P2 and P1) or (_a1 == P1 and P2) or nil
   if _by == nil then return end
+  if M.strike_listener ~= nil and _a6 ~= _a1 then M.strike_listener(_a6, _a1) end
   local _t = strike_totals[_by]
   if _a6 == _by then
     _t.body = _t.body + 1

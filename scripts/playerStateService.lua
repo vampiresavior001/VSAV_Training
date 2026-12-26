@@ -53,6 +53,9 @@ local function write_dash_attack_length()
     if dashAttackStarted() then
         local dash = p1_events["dash"][#p1_events["dash"]]
         local atk = p1_events["dash_attack"][#p1_events["dash_attack"]]
+        -- No dash on record: the script was started in the middle of this one.
+        -- An error here stops the whole script.
+        if dash == nil or atk == nil then return end
         -- inputs are 2 ticks earlier than the state change
         -- (with this timing setup)
         local dash_input_tick = dash.tick - 2

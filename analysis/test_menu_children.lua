@@ -245,11 +245,8 @@ want("menu_row_x: 1 段", menu_row_x({ indent = 1 }, 100), 108)
 want("menu_row_x: 2 段", menu_row_x({ indent = 2 }, 100), 116)
 do
 	local src = io.open("menu.lua"):read("*a")
-	local n = 0
-	for _ in src:gmatch(":draw%(_row_x, ") do n = n + 1 end
-	want("描画ループの 2 列とも menu_row_x の x で描く", n, 2)
 	want("描画ループが menu_row_x を通す",
-		src:find("local _row_x = menu_row_x(menu[main_menu_selected_index].entries[i], _menu_x + _menu_x_interval)", 1, true) ~= nil, true)
+		src:find("_entries[i]:draw(menu_row_x(_entries[i], _layout.x), ", 1, true) ~= nil, true)
 	-- Random Delay used to shift itself 8px. With the loop adding its level
 	-- too it would sit 8px deeper than the indent says.
 	want("自分で字下げする行が無い", src:find("gui.text(_x + 8,", 1, true), nil)

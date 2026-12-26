@@ -8,6 +8,7 @@ Newest first. Older releases are kept below.
 
 See each release for details. Features are listed by their current menu names.
 
+- **Reversal Trainer** ([v11.7.40](#v11740)): see how many Ticks early or late your reversals are, against the first Tick the move can come out on. `Show Unblockable` tells you when an attack hit unblockably (every character since [v11.7.41](#v11741))
 - **After Hit Guard and First Guard Only** ([v11.7.32](#v11732)): have the dummy block only after the first hit, or only the first hit, to check whether a combo really connects. `Show Blocking Direction` shows the direction a player blocked in, over their head
 - **Quick Recording and state save/restore** ([v11.7.28](#v11728)): record with `P1 Coin` and play it back at once, and retry the same situation with `Volume Up`. Opening the menu pauses the game
 - **Frame Meter** ([v11.7.22](#v11722)) and **Meaty Timing** ([v11.7.23](#v11723)): lay out both players' states one Tick at a time, and see when and on which active Tick your wake-up attack connected
@@ -15,6 +16,291 @@ See each release for details. Features are listed by their current menu names.
 - **GC Stats** ([v11.7.20](#v11720)): GC success rate and input time, tracked separately for the 1P and 2P sides
 - **Random Start Wait and Random Delay** ([v11.7.21](#v11721)–[v11.7.21.2](#v117212)): vary when the dummy starts its offense and presses its button
 - **Auto Mash and Mash Meter** ([v11.7.27](#v11727)–[v11.7.29](#v11729)): have the dummy mash during grabs and certain hit reactions, with the remaining count shown overhead
+
+---
+
+## v11.7.41
+
+**Affected:** all players (getting back to the tabs in the menu, and when life refills), and players using `Show Unblockable (Zabel)` (it has a new name) or `Char. Specific`  
+**Settings change:** none
+
+The unblockable display, made for Zabel only, now covers every character's
+attacks. In the menu, one press of HP takes you back to the tabs at the top.
+Life no longer refills in the middle of a combo or a block string. Under
+`Char. Specific`, rows that gave a different move or reset the game are fixed.
+
+### Change: Show Unblockable (not only for Zabel)
+
+- `Trainer > Show Unblockable (Zabel)` is now `Show Unblockable`. It is not
+  limited to characters or moves: it applies the game's own guard rules to each
+  attack that hits
+- It is meant to cover the 13 entries on the [Japanese strategy wiki's list of
+  unblockables](https://seesaawiki.jp/vswiki/d/%A1%DA%B6%A6%C4%CC%A1%DB%A5%AC%A1%BC%A5%C9%C9%D4%C7%BD%B9%B6%B7%E2):
+  Water Jail, the first attack of Mirage Body's clone, ES Beast Cannon turned
+  straight down, Cheer & Fire (normal version) after its first hit, Big Trap,
+  ES Karame Dama, air Karame Dama, Enma Seki, Zabel's jumping LK, Tenraiha's
+  iron ball, Gloomy Puppet Show, Anakaris's jumping kicks and the Pharaoh moves
+- A move that is unblockable only at some spacing or timing shows nothing when
+  it could be guarded that time. A move that is not on the list shows the word
+  too, if the game did not let it be guarded
+- Zabel's jumping LK now shows it in neutral as well, not only when it meets
+  the moment the opponent can act again
+- Verified in-game (Turbo 3): it appeared when Zabel's jumping LK (3 times) and
+  ES Karame Dama (5 times) hit an opponent who was holding back, and never on
+  the 141 attacks that were guarded. The other moves on the list have not been
+  verified in-game yet
+- Why Big Trap cannot be guarded is not known, so it is recognized by hitting
+  an opponent who was guarding; against one who was not, it may show nothing
+
+### Change: an easier way back to the tabs in the menu
+
+- In the item list, one press of HP (heavy punch) returns to the tabs at the
+  top. The control guide at the bottom says `HP: Back to tabs`
+- `Dummy > Position` is the one exception: there, HP still reapplies the
+  arrangement and closes the menu
+- Holding up or down past the end of the list now stops at the tabs. It used to
+  run on to the other end of the list. Let go and press again to move back into
+  the list
+- Verified in-game. An automated test without the game confirmed that every
+  item except `Dummy > Position` returns to the tabs and that no setting
+  changes
+
+### Fix: life could refill in the middle of a combo or a block string
+
+- Life comes back `Refill Timer (seconds)` after a hit or a block ends (one
+  second by default). The next attack did not stop that wait, so it could run
+  out in the middle of a combo, for example one that started on the wake-up
+- If the wait runs out while the character is being hit, blocking, knocked down
+  or held in a throw, life now comes back when that ends. Both P1 and P2
+- `Show Damage Calc (on P2)`, which came out short by what had been refilled,
+  now shows all of the damage
+- This happened without restoring a state too. [v11.7.39](#v11739) only fixed a
+  wait left over from before a restore
+- As before, P1 is still topped up to 144 as soon as its life falls to 28 or
+  below, even in the middle of a combo
+- Verified in-game that life does not come back in the middle of a combo on P2
+  (Turbo 3, including 26 restores from the middle of a combo). Block strings,
+  throws, P1 and the values of `Show Damage Calc (on P2)` have only been
+  checked by an automated test without the game
+
+### Fix: the move list of Char. Specific
+
+- Zabel now has `Death Hurricane`
+- Q-Bee's `R.M.` and `Taunt` now give the moves they are named after
+- Anakaris's `Pharoah Magic` now gives the right move. The second row of that
+  name is now `P. Salvation (Unused)`, a move no command gives
+- Anakaris's `Spell of Turn - OUT` (with no projectile absorbed) and `Float`
+  reset the game. With nothing absorbed, `Spell of Turn - OUT` now does nothing
+  and its row is orange. `Float` is no longer in the list
+- EX moves now run in the same state as when they are done by command, so the
+  character's color flashes and the like match
+- Verified in-game with the moves above, and that the EX moves of Anakaris,
+  Lei-Lei's Tenraiha and Morrigan's Darkness Illusion run to the end. The EX
+  moves of the other characters have only been checked by ROM analysis and
+  automated tests
+
+### Fix: in Action Steps, Pharaoh Decoration came out as Pharaoh Salvation
+
+- Decoration's command contains Salvation's command in the same order. The
+  dummy enters it fast enough to complete both at once, and the game checks
+  Salvation first
+- The dummy now finishes Salvation's input early, while it is still in stun, so
+  Decoration comes out as a reversal. Verified in-game after a block
+- When the dummy is already able to act, Salvation still comes out
+
+### Manual
+
+- The description of `Char. Specific` (Section 5) now covers the orange row and
+  why nothing comes out on Q-Bee's wake-up
+- The 8 menu screenshots were retaken on the current screen
+- Section 2.1 (menu controls) now covers HP and holding up or down
+- Section 12.2 now says when `Refill Timer (seconds)` brings the life back
+- Section 11.9 was rewritten. For v11.7.40 it suggested `Guard = Auto Guard` to
+  check the display. That does not work, since `Auto Guard` blocks without
+  holding back, and standing or crouching does not matter. It now says
+  `Guard = None` and `Pose = Back`
+- `Auto Guard` was described (Section 4.1, Section 5 and the menu) as blocking
+  normally unblockable situations. It now says what is above
+
+---
+
+## v11.7.40
+
+**Affected:** all players (the menu is laid out differently)  
+**Settings change:** none
+
+`Reversal Trainer` shows how many Ticks early or late your reversals are, and
+`Show Unblockable (Zabel)` tells you when Zabel's attack hit unblockably. To
+make room for more items, the menu is now a single column with the help text
+on the right.
+
+### New: Reversal Trainer (how many Ticks early or late your reversal was)
+
+- With `Trainer > Reversal Trainer` on `P1` or `P2`, that side gets one line
+  per wake-up and per recovery from a block, a hit, an air hit or a throw
+  escape, showing where you pressed and how many Ticks early or late it was
+  (for example `Wake-up SP ....P..|....... -3t`). `Off` by default
+- `0t` is the first Tick the move can come out on: the reversal Tick (magenta
+  on Frame Meter) for specials, one Tick later for normals, throws, dashes and
+  Dark Force
+- A special pressed too early to come out still shows how early it was, as long
+  as its command was completed. If you meant to do a special and the line reads
+  `LP` or another button, the command was not completed
+- The Tick it counts from was measured on 373 of the dummy's wake-ups. Verified
+  in-game with a player's own presses on wake-up (Turbo 3): both specials
+  completed on `0t` came out, and none of the 23 completed earlier came out
+  before it. Other recoveries have not been verified with a player's own
+  presses yet
+
+### New: Show Unblockable (Zabel)
+
+- With `Trainer > Show Unblockable (Zabel)` on, `Unblockable` appears over the
+  side Zabel's attack has hit, but only when that side could not have guarded
+  it. It is meant for practicing the end of his jumping LK's active frames,
+  which strategy guides describe as unblockable. Off by default
+- What decides it is whether the game ever allowed a guard, from the moment
+  that side could act until the hit. An attack that could have been guarded and
+  simply was not shows nothing
+- The conditions are those of the game's own guard check. That it is right for
+  the jumping LK was verified in-game on [v11.7.41](#v11741), where it covers
+  every character
+
+### Change: a single-column menu, with the help text on the right
+
+- The items used to be split into two columns; they are now in one. On a tab
+  with more items than fit, the list scrolls with the cursor. The help text for
+  the selected item is on the right
+- Up/down, left/right and the buttons do what they did before (getting back to
+  the tabs changed in [v11.7.41](#v11741)). An automated test without the game
+  confirmed that the same input (60,000 frames, 6,977 presses) leaves the cursor
+  and every setting the same as before the change
+- Long names were shortened to fit. What they do and your saved settings are
+  unchanged
+  - `Reversal - Character Specific` → `Reversal - Char. Specific`
+  - `Counter Attack - Character Specific` → `Counter - Char. Specific`
+  - `Push Block Type`'s `All Light (6 Presses)`,
+    `Descending (HP,HK,MP,MK,LP,LK)` and so on → `All Light`, `Descending` and
+    so on (the help text gives the order of the presses)
+  - `Reversal Action Patterns`' `12 saved, 3 ticked` → `3/12`
+- Verified in-game (no text is cut off or overlaps on any tab or in the Action
+  Steps editor)
+
+### Manual
+
+- `Reversal Trainer` is in Section 11.8 and `Show Unblockable (Zabel)` in 11.9
+  (`Other trainers` moved to 11.9)
+- Section 2.1 describes the single-column menu. The menu screenshots
+  were retaken in [v11.7.41](#v11741)
+
+---
+
+## v11.7.39
+
+**Affected:** players who save and restore states, and all players (the script is lighter)  
+**Settings change:** none
+
+After restoring a state, the dummy now starts from the same conditions
+wherever you restored from. The script also takes less time per frame, and
+several errors that stopped it are fixed.
+
+### Fix: where you restored from changed what the dummy did
+
+A restore brings back the game only. What this tool keeps on its own side,
+such as whether a reversal is ready or how many hits the guard has counted,
+stayed as it was, so the next pass depended on where you had restored from. It
+now goes back to what it was when the state was saved. What this fixes:
+
+- With a state saved during a hit, a block or a wake-up, restoring once the
+  reversal was ready left the dummy without a reversal in that pass
+- With a state saved during a wake-up, the reversal could come too early
+- In Action Steps, restoring while a dummy in the air waited for an
+  `Auto (Landing)` step sent that step before the jump on the next pass, and
+  nothing came out on the landing
+- With `After Hit Guard` and `First Guard Only`, restoring in the middle of a
+  combo could swap how the first hit was treated when it came right away
+- Restoring while the dummy was being hit made the life refill go off during
+  the next combo, and the damage shown was too low
+- Using the emulator's own Load State during recording playback stopped the
+  playback with its last inputs held down (the playback now goes on;
+  `Restore State` is still the one that stops it first)
+- After a restore, the first press of the position hotkey, or the `Save State`
+  confirmation, could be ignored
+
+Random settings (`Random Guard %`, `Random Guard Action %`,
+`Random Start Wait` and so on) are rolled again on every restore.
+
+- An automated test without the game confirmed, for the main kinds of guard
+  action and guard, that restoring from different places does not change the
+  dummy's inputs by a single frame
+- Verified in-game: after restoring a state saved during a wake-up, the
+  reversal came out on the first possible Tick 15 times out of 15 (normal
+  speed). In 26 restores from the middle of a combo, life did not come back
+  during the next one (Turbo 3). The landing wait, `After Hit Guard` and
+  `First Guard Only` have not been verified in-game yet
+
+### Change: the script takes less time per frame
+
+- Every menu row was made again on every frame, even with the menu closed.
+  They are now made only while it is open
+- Move lists, hitboxes and input history that has left the screen are now
+  processed only as far as needed
+- Measured without the game, the script's time per frame is about 60% lower on
+  average with the default settings, and about 45% lower with many displays
+  on. The heaviest frame takes about a quarter of the time with the default
+  settings (the emulator's own time, such as drawing, is not included)
+- Over 15,000 frames of identical input, what is drawn, the dummy's inputs and
+  every memory write were the same as before the change
+
+### Fix: errors that stopped the script
+
+- The script stopped with an error when either character was Oboro
+- It could stop when the dummy's reversal window opened right after a restore
+- Restarting the script while you were dashing stopped it at the next attack
+  out of that dash
+
+### Fix: the button pressed was not the one selected
+
+- `Button = HP+HK` pressed MP+MK
+- `Push Block Type`'s `Descending` had HP instead of HK as its second button,
+  so it made five presses instead of six
+- `Display > Movelist` turns a completed command green. For Zabel's
+  `Death Phrase`, Anakaris's `Mummy Drop` and Jedah's `Splecio` it was looking
+  in the wrong place
+
+### Fix: a Random Guard % result could carry over to the next attack
+
+- A new roll was made only after a guard ended. Once the dummy had decided not
+  to guard, attacks that missed could leave that result in place for the next
+  one, so the rate could drift from the setting
+- The next attack now gets a new roll once the dummy has been able to act with
+  nothing in reach for 12 Ticks
+- Verified in-game (normal speed, `All Guard`, 50%: after a miss it had decided
+  not to guard, the dummy guarded the next attack 12 times out of 25. It would
+  have been 0 if the result had carried over)
+
+### Fix: holding Right repeated some menu rows
+
+- `Play Recording`, `Play Quick Recording`, `Restore State` and
+  `Return to Character Select` now act once per press. Holding Right on
+  `Play Recording` used to start and stop the playback over and over
+- Holding the Right that opened `Save State` no longer selects `Yes`
+- Holding the Right that opened `Loop Interval (Frames)` no longer raises the
+  value
+
+### Fix: other
+
+- `Show Jump In Trainer` could record a gap from the previous jump-in when you
+  landed without hitting anything
+- Closing the Recording Wizard's slot list with MP also sent that MP to the
+  game
+- Menu descriptions that did not match what happens, and some spelling, are
+  corrected
+
+### Manual
+
+- When `Random Guard %` is rolled again (Section 4.1), and what the dummy
+  starts from after a restore (Section 5.5)
+- The known bug listed for `Show Jump In Trainer` is gone (Section 12)
 
 ---
 

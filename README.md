@@ -18,7 +18,7 @@ New users can start immediately with the included Sasquatch PB and GC drill.
 
 **[Download the latest release](https://github.com/vampiresavior001/VSAV_Training/releases/latest)** · [Installation](#windows-installation) · [First drill](#first-pb-drill) · [English manual](docs/PLAYER_MANUAL.en.md) · [Discord](https://discord.gg/5fwSewN33p)
 
-This fork extends [VSAV_Training's fc2 branch](https://github.com/NBeing/VSAV_Training/tree/fc2). This README covers **v11.7.38**.
+This fork extends [VSAV_Training's fc2 branch](https://github.com/NBeing/VSAV_Training/tree/fc2). This README covers **v11.7.41**.
 
 ## What this training mode does
 
@@ -99,6 +99,7 @@ To have the dummy perform a single move, [Specified](docs/PLAYER_MANUAL.en.md#du
 | **See move data in numbers and colored bars** | [Tick Data](docs/PLAYER_MANUAL.en.md#tick-data) measures startup, active time, recovery and advantage in internal frames; [Frame Meter](docs/PLAYER_MANUAL.en.md#frame-meter) lays out both players' states, one tile per Tick |
 | **Check whether a combo connects** | With `Dummy > Guard` set to [After Hit Guard](docs/PLAYER_MANUAL.en.md#dummy-guard-mode), the dummy blocks from the second hit on, so any gap in the combo gets blocked |
 | **Check chain and link timing** | [Chain Trainer](docs/PLAYER_MANUAL.en.md#chain-trainer) compares when you pressed with the input window |
+| **See how far off your reversals are** | [Reversal Trainer](docs/PLAYER_MANUAL.en.md#reversal-trainer) shows how many Ticks early or late you were, against the first Tick the move can come out on |
 | **Retry the same situation** | [Save and restore a state](docs/PLAYER_MANUAL.en.md#save-state) with `Volume Up` (an FBNeo input entry) or the menu. Opening the menu pauses the game, so you can save the paused scene too |
 
 ![After Demitri's heavy Demon Cradle, a jumping LP from a forward jump meets Morrigan's in-place wake-up. Meaty Timing reads Wake-up Reversal +0t Active 2t](docs/images/meaty_safe_jump.png)
@@ -124,7 +125,7 @@ The **[English player manual](docs/PLAYER_MANUAL.en.md)** covers controls, setti
 
 - **Set up your training opponent:** [Dummy defense, recovery and counter actions](docs/PLAYER_MANUAL.en.md#04-dummy), [Recording and looping](docs/PLAYER_MANUAL.en.md#05-recording), [Action Steps](docs/PLAYER_MANUAL.en.md#06-steps), [Action Patterns](docs/PLAYER_MANUAL.en.md#07-patterns), [Auto Mash and Mash Meter](docs/PLAYER_MANUAL.en.md#grab-mashing)
 - **Practice:** [PB practice](docs/PLAYER_MANUAL.en.md#08-pb), [GC practice](docs/PLAYER_MANUAL.en.md#09-gc), [Practice recipes](docs/PLAYER_MANUAL.en.md#11-drills), [Save and restore states](docs/PLAYER_MANUAL.en.md#save-state)
-- **Analyze:** [Tick Data](docs/PLAYER_MANUAL.en.md#tick-data), [Meaty Timing](docs/PLAYER_MANUAL.en.md#meaty-timing), [Frame Meter](docs/PLAYER_MANUAL.en.md#frame-meter), [Air Guard Gaps](docs/PLAYER_MANUAL.en.md#air-guard-gaps), [Chain Trainer](docs/PLAYER_MANUAL.en.md#chain-trainer), [Troubleshooting](docs/PLAYER_MANUAL.en.md#14-troubleshooting)
+- **Analyze:** [Tick Data](docs/PLAYER_MANUAL.en.md#tick-data), [Meaty Timing](docs/PLAYER_MANUAL.en.md#meaty-timing), [Frame Meter](docs/PLAYER_MANUAL.en.md#frame-meter), [Air Guard Gaps](docs/PLAYER_MANUAL.en.md#air-guard-gaps), [Chain Trainer](docs/PLAYER_MANUAL.en.md#chain-trainer), [Reversal Trainer](docs/PLAYER_MANUAL.en.md#reversal-trainer), [Troubleshooting](docs/PLAYER_MANUAL.en.md#14-troubleshooting)
 
 ### Scope
 

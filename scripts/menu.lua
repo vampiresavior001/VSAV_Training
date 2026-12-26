@@ -1,6 +1,5 @@
 -- menu
--- Centralized palette only. Layout, font, row height, labels, and input handling
--- stay unchanged in this acceptance stage.
+-- Centralized palette. The layout is menu_layout, further down.
 local MENU_STYLE = {
   text = 0xF7FFF7FF,
   text_outline = 0x101008FF,
@@ -8,6 +7,8 @@ local MENU_STYLE = {
   disabled_text = 0x909090FF,
   panel_fill = 0x101018E8,
   panel_outline = 0x606878FF,
+  scroll_track = 0xFFFFFF30,
+  scroll_thumb = 0xFFFFFFC0,
 }
 text_default_color = MENU_STYLE.text
 text_default_border_color = MENU_STYLE.text_outline
@@ -74,6 +75,61 @@ function check_input_down_autofire(_player_object, _input, _autofire_rate, _auto
   _autofire_time = _autofire_time or 23
   if _player_object.input.pressed[_input] or (_player_object.input.down[_input] and _player_object.input.state_time[_input] > _autofire_time and (_player_object.input.state_time[_input] % _autofire_rate) == 0) then
     return true
+  end
+  return false
+end
+
+-- A ROW THAT DOES SOMETHING ANSWERS A PRESS, NOT A HOLD.
+--
+-- The repeat above is for numbers. Play Recording toggles, so a Right held on it
+-- went on, off, on, off every 4 frames; Save State's box lands on Yes, so the
+-- Right that opened it said Yes too once it had been held for 24. Three rows kept
+-- a last_fired of their own against this, and it never held once: menu =
+-- get_menu() makes every row again each drawn frame, so the row that asked was
+-- never the row that had written it.
+--
+-- True only for the repeats of a hold. A call with no pad behind it is not one.
+local function right_is_repeat()
+  local _held = false
+  for _i = 1, 2 do
+    local _p = player_objects ~= nil and player_objects[_i] or nil
+    local _in = _p ~= nil and _p.input or nil
+    if _in ~= nil and _in.pressed ~= nil and _in.down ~= nil then
+      if _in.pressed.right == true then return false end
+      if _in.down.right == true then _held = true end
+    end
+  end
+  return _held
+end
+
+-- THE FIRST 15 FRAMES AFTER _at, for the boxes that open on Right.
+--
+-- Loading a state sets emu.framecount() back to the count it was saved with
+-- (FBNeo, burner/state.cpp). "now - _at < 15" alone reads every frame until the
+-- count has caught up again as one of the fifteen, so a Save State box closed
+-- with No before a restore could not be opened again for as long as the play in
+-- between had lasted.
+local function just_opened(_at)
+  if _at == nil then return false end
+  local _since = emu.framecount() - _at
+  return _since >= 0 and _since < 15
+end
+
+-- THE RIGHT THAT OPENED A BOX, STILL HELD. The fifteen frames above end before
+-- the auto-repeat has even begun (23), so a box that lands on a number needs
+-- this as well: held on Loop Interval, Right opened the box and then ran Before
+-- up by itself. Pressed again inside the box it counts, and repeats, as usual.
+local function right_held_since(_at)
+  if _at == nil then return false end
+  local _since = emu.framecount() - _at
+  if _since < 0 then return false end
+  for _i = 1, 2 do
+    local _p = player_objects ~= nil and player_objects[_i] or nil
+    local _in = _p ~= nil and _p.input or nil
+    if _in ~= nil and _in.down ~= nil and _in.down.right == true
+       and _in.state_time ~= nil and (_in.state_time.right or 0) >= _since then
+      return true
+    end
   end
   return false
 end
@@ -439,7 +495,8 @@ function list_menu_item(_name, _object, _property_name, _list, _default_value, _
     -- before this carries that 0, so the fix has to be on the way out, not
     -- only in config.lua.
     local _v = self.object[self.property_name]
-    if type(_v) ~= "number" or _v < 1 or _v > #self.list then
+    if type(_v) ~= "number" or _v < 1 or _v > #self.list
+       or (self.skip ~= nil and self.skip(_v)) then
       _v = self.default_value
       self.object[self.property_name] = _v
     end
@@ -452,18 +509,24 @@ function list_menu_item(_name, _object, _property_name, _list, _default_value, _
     gui.text(_x, _y, _prefix..self.name.." : "..tostring(self.list[_v]).._suffix, _c, text_default_border_color)
   end
 
-  function _o:left()
-    self.object[self.property_name] = self.object[self.property_name] - 1
-    if self.object[self.property_name] < 1 then
-      self.object[self.property_name] = #self.list
+  -- skip(position), where an item has one, says a row is not offered. It keeps
+  -- its position, so the saved numbers behind it still mean what they did.
+  local function step(self, by)
+    local _v = self.object[self.property_name]
+    for _ = 1, #self.list do
+      _v = _v + by
+      if _v < 1 then _v = #self.list elseif _v > #self.list then _v = 1 end
+      if self.skip == nil or not self.skip(_v) then break end
     end
+    self.object[self.property_name] = _v
+  end
+
+  function _o:left()
+    step(self, -1)
   end
 
   function _o:right()
-    self.object[self.property_name] = self.object[self.property_name] + 1
-    if self.object[self.property_name] > #self.list then
-      self.object[self.property_name] = 1
-    end
+    step(self, 1)
   end
 
   function _o:reset()
@@ -686,11 +749,10 @@ function interval_popup_menu_item(_object)
 
   -- Right is what opens this popup, and Right auto-repeats while held. Without
   -- a guard the same press that opens the child carries straight on into the
-  -- row it lands on and starts adding to Before. Play Recording holds Right
-  -- off for 15 frames for the same reason; this matches it.
+  -- row it lands on and starts adding to Before.
   local opened_at = nil
   local function right_locked()
-    return opened_at ~= nil and emu.framecount() - opened_at < 15
+    return just_opened(opened_at) or right_held_since(opened_at)
   end
 
   local function child(name, property, description)
@@ -733,7 +795,7 @@ function interval_popup_menu_item(_object)
   end
   function _o:right()
     opened_at = emu.framecount()
-    current_popup = make_popup(82,76,302,152,{
+    current_popup = make_popup(8,76,224,152,{
       child("Before", "loop_interval_before_frames", "Wait after Reset Distance Each Loop restores the recorded spacing,\nbefore the next playback begins."),
       child("After", "loop_interval_after_frames", "Wait after the previous playback and recovery, before spacing is reset."),
       back_row(),
@@ -752,6 +814,9 @@ end
 -- _title is the name of the parent row. A popup on its own says Before and
 -- After and nothing about what they belong to, which is fine while opening it
 -- is still fresh and useless a moment later.
+--
+-- Over the list (x 8-224), not over the help beside it: the row's help is what
+-- explains the popup.
 function make_popup(_left, _top, _right, _bottom, _entries, _title)
   local _p = {}
   _p.left = _left
@@ -794,10 +859,11 @@ guard_action_type = {
     "None",
     "Guard Cancel",
     "Push Block",
-    "Reversal - Character Specific",
+    -- "Char." and "Counter" for the row's 51 characters (menu_layout).
+    "Reversal - Char. Specific",
     "Reversal - Recording",
     "Reversal - Specified",
-    "Counter Attack - Character Specific",
+    "Counter - Char. Specific",
     "Counter Attack - Specified",
     "Counter Attack - Recording",
     "PB Recording",
@@ -807,12 +873,14 @@ guard_action_type = {
 }
 
 _push_block_type = {
+    -- The six presses and their order are in the help: with them here the PB
+    -- Recording row ran past its 51 characters (menu_layout).
     "None",
-    "All Light (6 Presses)",
-    "All Medium (6 Presses)",
-    "All Heavy (6 Presses)",
-    "Ascending (LP,LK,MP,MK,HP,HK)",
-    "Descending (HP,HK,MP,MK,LP,LK)"
+    "All Light",
+    "All Medium",
+    "All Heavy",
+    "Ascending",
+    "Descending"
 }
 -- WHAT THE LEVER IS DOING WHEN THE BUTTON GOES IN.
 --
@@ -1029,7 +1097,7 @@ anak_projectile = {
   "Anakaris Curse",
   "Aulbath Sonic Wave",
   "Lei-Lei Anki Oh",
-  "Lillith Soul Flash",
+  "Lilith Soul Flash",
   "Jedah Dio Sega"
 }
 
@@ -1057,8 +1125,8 @@ local pb_button_menu_item = list_menu_item("Push Block Type", training_settings,
   "A light Push block will be input.\n(lp, no input) x 6, one entry per Tick, so all six presses land\ninside the game's 14 Tick window.",
   "A medium Push block will be input.\n(mp, no input) x 6, one entry per Tick, so all six presses land\ninside the game's 14 Tick window.",
   "A heavy Push block will be input.\n(hp, no input) x 6, one entry per Tick, so all six presses land\ninside the game's 14 Tick window.",
-  "An ascending push block will be input.\nSix presses, LP MP HP LK MK HK in order.",
-  "A descending push block will be input.\nSix presses, heavy down to light."
+  "An ascending push block will be input.\nSix presses, light up to heavy: LP, LK, MP, MK, HP, HK.",
+  "A descending push block will be input.\nSix presses, heavy down to light: HP, HK, MP, MK, LP, LK."
 })
 pb_button_menu_item.is_disabled = check_for_pb_disabled
 
@@ -1067,8 +1135,8 @@ local pb_rev_button_menu_item = list_menu_item("Push Block Type (PB Recording)",
   "A light Push block will be input.\n(lp, no input) x 6, one entry per Tick, so all six presses land\ninside the game's 14 Tick window.",
   "A medium Push block will be input.\n(mp, no input) x 6, one entry per Tick, so all six presses land\ninside the game's 14 Tick window.",
   "A heavy Push block will be input.\n(hp, no input) x 6, one entry per Tick, so all six presses land\ninside the game's 14 Tick window.",
-  "An ascending push block will be input.\nSix presses, LP MP HP LK MK HK in order.",
-  "A descending push block will be input.\nSix presses, heavy down to light."
+  "An ascending push block will be input.\nSix presses, light up to heavy: LP, LK, MP, MK, HP, HK.",
+  "A descending push block will be input.\nSix presses, heavy down to light: HP, HK, MP, MK, LP, LK."
 })
 pb_rev_button_menu_item.is_disabled = check_for_pb_disabled_rev
 
@@ -1079,7 +1147,7 @@ gc_button_menu_item.is_disabled = check_for_gc_disabled
 local counter_attack_stick_menu_item = list_menu_item("Input Motion", training_settings, "counter_attack_stick", counter_attack_stick, 1, "The motion to be input on reversal or counters.\nPlaced by the tick hook so the last entry lands on the actionable Tick,\nwhichever motion is chosen - it is no longer late by the number of inputs.")
 counter_attack_stick_menu_item.is_disabled = check_for_counter_attack_disabled
 
-local counter_attack_button_menu_item = list_menu_item("Button", training_settings, "counter_attack_button", counter_attack_button, 1, "In general the strength of move used\nIf stick is set to none this can be used as a counterpoke")
+local counter_attack_button_menu_item = list_menu_item("Button", training_settings, "counter_attack_button", counter_attack_button, 1, "In general the strength of move used.\nIf stick is set to none this can be used as a counterpoke.")
 local counter_attack_lever_menu_item = list_menu_item("Button Lever", training_settings, "counter_attack_lever", counter_attack_lever, 1, "The lever held at the moment the BUTTON goes in. The motion itself is untouched.\nAs Is keeps whatever the motion ended on - for a dash that is the dash attack.\nNeutral releases it, which is how a dash-neutral normal comes out.\nOn a dash cancel this replaces the reverse direction, so the cancel will not\nhappen. With Button None it replaces the motion's last direction instead;\nNeutral is ignored then, so the motion goes in as it is (Up still jumps).")
 counter_attack_button_menu_item.is_disabled = check_for_counter_attack_disabled
 counter_attack_lever_menu_item.is_disabled = check_for_counter_attack_disabled
@@ -1349,15 +1417,30 @@ local function char_specific_reversal_is_disabled()
   return  training_settings.guard_action ~= 4 and
           training_settings.guard_action ~= 7
 end
+-- Why the tool will not run the chosen row now, or nil (charMoves.lua, in front
+-- of get_moves_Anakaris). Said the way a 0% is said: ZERO_RATE_COLOR below.
+local function p2_reversal_refusal()
+  local _rows = charMovesModule.get_player_movelists().P2.reversals
+  local _move = _rows and _rows[training_settings.p2_reversal_list]
+  return _move and _move.refusal and _move.refusal() or nil
+end
+local function p2_reversal_unlisted(_position)
+  local _rows = charMovesModule.get_player_movelists().P2.reversals
+  local _move = _rows and _rows[_position]
+  return _move ~= nil and _move.unlisted == true
+end
 -- THE LIVE ONE IS IN guiRegister, NOT HERE. It rebuilds this item every frame
 -- from the current character's move list and reassigns this same local BEFORE
 -- calling get_menu(), so the name and description written here are never the
 -- ones on screen - the tab shows "P2 Reversal List" with the code-hack
 -- warning. Keep the two in step or edits here look like they did nothing.
 local p2_reversal_names = set_p2_reversal_names()
-local p2_reversal_list_menu_item = list_menu_item("P2 Reversal List", training_settings, "p2_reversal_list", p2_reversal_names, 1, nil, "These are 1f reversals triggered with code hacks. The inputs are not performed.\nPlease use caution! For instance throws cannot be done with lights\nEX should be done with the ES value")
+local p2_reversal_list_menu_item = list_menu_item("P2 Reversal List", training_settings, "p2_reversal_list", p2_reversal_names, 1, nil, "These are 1f reversals triggered with code hacks. The inputs are not performed.\nPlease use caution! For instance throws cannot be done with lights.\nEX should be done with the ES value.")
 p2_reversal_list_menu_item.is_disabled = char_specific_reversal_is_disabled
-local p2_reversal_strength_menu_item = list_menu_item("Reversal Strength", training_settings, "p2_reversal_strength", { "Light", "Medium","Heavy","ES"}, 1, nil, "The strength of the reversal,\nPlease use normal game values (e.g. EX for EX moves)")
+p2_reversal_list_menu_item.skip = p2_reversal_unlisted
+p2_reversal_list_menu_item.warn = p2_reversal_refusal
+p2_reversal_list_menu_item.warning = p2_reversal_refusal
+local p2_reversal_strength_menu_item = list_menu_item("Reversal Strength", training_settings, "p2_reversal_strength", { "Light", "Medium","Heavy","ES"}, 1, nil, "The strength of the reversal.\nPlease use normal game values (e.g. EX for EX moves)")
 p2_reversal_strength_menu_item.is_disabled = char_specific_reversal_is_disabled
 local p2_block_chance_menu_item = list_menu_item("Random Guard %", training_settings, "p2_block_chance", p2_block_chance, 1, "How often the dummy blocks. 0% never blocks.\nRead by Stand Block, All Guard and Push Block (Guard row). While one of those\nis set and this is 0%, the dummy will not block at all: this row is orange\nwhen the cursor is on another row, and the bottom line says why.")
 -- ENABLED EXACTLY WHERE THE VALUE IS STILL READ.
@@ -1412,8 +1495,7 @@ local function with_warning(_item, _fn)
 	_item.warning = _fn
 	return _item
 end
--- On the legend line, right-aligned: the legend is short on these rows and the
--- description block above it is full.
+-- On the legend line, right-aligned: the legend is short on these rows.
 function draw_entry_warning(_entry, _right, _y)
 	if _entry == nil or _entry.warning == nil then return end
 	local _w = _entry.warning()
@@ -1558,10 +1640,10 @@ action_steps_loop_wait_item.is_disabled = action_steps_rows_disabled
 --1 "None",
 --2 "Guard Cancel",
 --3 "Push Block",
---4 "Reversal - Character Specific",
+--4 "Reversal - Char. Specific",
 --5 "Reversal - Recording",
 --6 "Reversal - Specified",
---7 "Counter Attack- Character Specific",
+--7 "Counter - Char. Specific",
 --8 "Counter Attack - Specified",
 --9 "Counter Attack - Recording",
 
@@ -1703,7 +1785,7 @@ function copy_quick_item()
   local _o = { name = "Copy to Slot" }
   local opened_at = nil
   local function right_locked()
-    return opened_at ~= nil and emu.framecount() - opened_at < 15
+    return just_opened(opened_at)
   end
   local function slot_row(_i)
     local _r = {}
@@ -1751,7 +1833,7 @@ function copy_quick_item()
       return
     end
     opened_at = emu.framecount()
-    current_popup = make_popup(82, 60, 302, 168, rows(), "Copy the quick take to")
+    current_popup = make_popup(8, 60, 224, 168, rows(), "Copy the quick take to")
     current_popup.selected_index = 6
   end
   function _o:draw(_x, _y, _selected)
@@ -1766,7 +1848,7 @@ function copy_quick_item()
   function _o:validate() open() end
   function _o:right() open() end
   function _o:description()
-    return "Copies this dummy's quick take into a numbered slot. A window lists Slot 1\nto 5 with the date of each take: Up / Down choose, Right or LP copies (that\nslot's take is replaced), Left goes back. The only way a quick take reaches\na numbered slot."
+    return "Copies this dummy's quick take into a numbered slot. A window lists Slot 1\nto 5 with the date of each take: Up / Down choose, Right or LP copies (that\nslot's take is replaced), Left goes back. Coin Saves To above can do it at\nevery Coin instead."
   end
   return _o
 end
@@ -1778,7 +1860,7 @@ local function reset_tab_item(_tab_name)
   _o.tab_name = _tab_name
   local opened_at = nil
   local function right_locked()
-    return opened_at ~= nil and emu.framecount() - opened_at < 15
+    return just_opened(opened_at)
   end
   -- BY NAME, BECAUSE THE ROWS DO NOT SURVIVE THE FRAME.
   --
@@ -1833,7 +1915,7 @@ local function reset_tab_item(_tab_name)
   local function ask()
     if right_locked() then return end
     opened_at = emu.framecount()
-    current_popup = make_popup(92, 84, 292, 144, confirm_rows(_tab_name),
+    current_popup = make_popup(16, 84, 216, 144, confirm_rows(_tab_name),
       "Reset " .. (_tab_name or "this tab") .. " to defaults?")
     -- Lands on Cancel. See the note above.
     current_popup.selected_index = 2
@@ -1870,7 +1952,7 @@ end
 -- (15 frames, as Reset This Tab).
 local save_state_opened_at = nil
 local function save_state_locked()
-  return save_state_opened_at ~= nil and emu.framecount() - save_state_opened_at < 15
+  return just_opened(save_state_opened_at)
 end
 local function save_state_ask()
   if save_state_locked() then return end
@@ -1886,7 +1968,10 @@ local function save_state_ask()
     current_popup = nil
     if globals.trainingState ~= nil then globals.trainingState.save() end
   end
-  function _yes:right() self:validate() end
+  function _yes:right()
+    if right_is_repeat() then return end
+    self:validate()
+  end
   function _yes:left() current_popup = nil end
   function _yes:legend() return "Right or LP: Save   Left: Back" end
   function _yes:description() return "" end
@@ -1894,7 +1979,7 @@ local function save_state_ask()
   function _no:left() current_popup = nil end
   function _no:legend() return "Left or LP: Do not save" end
   function _no:description() return "" end
-  current_popup = make_popup(112, 84, 272, 144, { _yes, _no }, "Save the state here?")
+  current_popup = make_popup(36, 84, 196, 144, { _yes, _no }, "Save the state here?")
   current_popup.selected_index = 1
 end
 
@@ -1969,15 +2054,13 @@ return {
               gui.text(_x, _y, _label, _c, text_default_border_color)
             end,
             validate = function(_self)
-              -- One per press: Right auto-repeats (see Play Recording).
-              if _self.last_fired ~= nil and emu.framecount() - _self.last_fired < 15 then return end
-              _self.last_fired = emu.framecount()
               local _m = globals.macroLua
               if _m == nil or _m.play_quick == nil then return end
               if _m.quick_playing() then _m.stop_all_playback()
               elseif not _m.play_quick() then emu.message("No quick recording for this dummy yet") end
             end,
-            right = function(_self) _self:validate() end,
+            -- One per press (right_is_repeat): this toggles.
+            right = function(_self) if not right_is_repeat() then _self:validate() end end,
             description = function()
               return "Plays this dummy's quick take, the way it plays after Coin. Press again\nto stop it. Volume Down stops it too."
             end }),
@@ -1985,7 +2068,7 @@ return {
           -- RECORDING P1 GUARD (autoguard.lua; user, 2026-10-22, from a player's
           -- request; named shorter than proposed to fit the first column). Not under Quick Recording: the wizard's take
           -- uses it too.
-          list_menu_item("Recording P1 Guard", training_settings, "p1_guard_while_recording", { "Off", "Auto Guard" }, 1, "While you record P2 (Coin or the Recording Wizard), P1 guards with the game's\nown Auto Guard, as Dummy > Guard = Auto Guard does for P2. No input is sent,\nso nothing of P1 goes into the take. It ends with the take.\nAuto Guard also blocks what normally cannot be blocked. Not throws."),
+          list_menu_item("Recording P1 Guard", training_settings, "p1_guard_while_recording", { "Off", "Auto Guard" }, 1, "While you record P2 (Coin or the Recording Wizard), P1 guards with the game's\nown Auto Guard, as Dummy > Guard = Auto Guard does for P2. No input is sent,\nso nothing of P1 goes into the take. It ends with the take.\nAuto Guard needs no lever and blocks highs and lows alike. Not throws."),
           -- SAVE A STATE BY HAND (trainingState.lua, v11.7.28): what Volume Up twice
           -- does. It asks first, Yes / No, landing on Yes (user, 2026-10-16: "右を
           -- 選んでYesで保存とかにしたい"): the game stands under the menu now
@@ -2023,7 +2106,7 @@ return {
               -- (trainingState.request_restore).
               if globals.trainingState ~= nil then globals.trainingState.request_restore() end
             end,
-            right = function(_self) _self:validate() end,
+            right = function(_self) if not right_is_repeat() then _self:validate() end end,
             legend = function() return "Right or LP: Closes the menu, then restores" end,
             description = function()
               return "Closes the menu and goes back to the state saved with Save State (Volume Up\nonce). What runs is stopped first. Not a state from another character select\nor game speed."
@@ -2047,14 +2130,6 @@ return {
               gui.text(_x, _y, _label, _c, text_default_border_color)
             end,
             validate = function(_self)
-              -- Right activates as well as LP, since Right is how you go into
-              -- things elsewhere in this menu. Right auto-repeats while held
-              -- though, and playcontrol() TOGGLES - a held direction would
-              -- flicker playback on and off - so one activation per press.
-              if _self.last_fired ~= nil and emu.framecount() - _self.last_fired < 15 then
-                return
-              end
-              _self.last_fired = emu.framecount()
               -- user_play() is playcontrol(), the same entry the playback hotkey
               -- uses, and it toggles: pressing this again while a macro runs
               -- stops it. It also keeps the start for Play After Restore.
@@ -2062,18 +2137,21 @@ return {
                 globals.macroLua.user_play()
               end
             end,
-            right = function(_self) _self:validate() end,
+            -- Right activates as well as LP, since Right is how you go into
+            -- things elsewhere in this menu. One activation per press: Right
+            -- auto-repeats while held and playcontrol() TOGGLES (right_is_repeat).
+            right = function(_self) if not right_is_repeat() then _self:validate() end end,
             description = function()
-              return "Play back the current recording slot, the same as the playback hotkey\n(Volume Down). LP or Right starts it; press again while running to stop it.\nWhich slot is used follows the slot settings below and Use Random Slot above."
+              return "Play back the current recording slot, the same as the playback hotkey\n(Volume Down). LP or Right starts it; press again while running to stop it.\nWhich slot is used follows Playback Slot and Use Random Recording Slot below."
             end },
-          checkbox_menu_item("Use Character Specific Slots", training_settings, "use_character_specific_slots", true, "Recording slots are kept per dummy character, so picking a different dummy\ngives you a different set of five.\nOff uses one set of five for everybody.\nThis row had its property name and its default swapped and wrote nowhere, so\nit read 'no' while the feature was on - it ships on."),
+          checkbox_menu_item("Use Character Specific Slots", training_settings, "use_character_specific_slots", true, "Recording slots are kept per dummy character, so picking a different dummy\ngives you a different set of five.\nOff uses one set of five for everybody."),
           list_menu_item("Playback Slot", training_settings, "recording_slot", recording_slot,1,"The slot Volume Down and Play Recording play, and Reversal / Counter Attack -\nRecording uses. Use Random Recording Slot picks among the enabled ones instead.\nRecording is Coin (Quick Recording, then Copy to Slot) or the Recording Wizard,\nwhich pick their own slot."),
-          checkbox_menu_item("Looped Playback", training_settings, "looped_playback", 0, "The playback slot will be played back when the current recording ends\nThis works with random playback slots enabled below\nas well as with guard actions"),
+          checkbox_menu_item("Looped Playback", training_settings, "looped_playback", 0, "The playback slot will be played back when the current recording ends.\nThis works with random playback slots enabled below\nas well as with guard actions"),
           interval_popup_menu_item(training_settings),
           recording_random_start_wait_item,
           checkbox_menu_item("Reset Distance Each Loop", training_settings, "restore_recorded_position", 0, "Puts both characters back to the distance the recording was made from, at the\nstart of every loop. Without it the two drift apart over the passes and the\nsetup you were practising stops happening.\nOnly works on recordings made from v11.4.1 on - the distance is stored in the\nrecording itself. A quick take stores where its first input was made from."),
           recording_auto_flip_item,
-          checkbox_menu_item("Use Random Recording Slot", training_settings, "random_playback", 0, "This can be used in two ways:\n 1) Random playback file on reversal\n 2) Using looped playback mode a random playback file will be \n    played back when the current recording ends"),
+          checkbox_menu_item("Use Random Recording Slot", training_settings, "random_playback", 0, "This can be used in two ways:\n 1) Random playback file on reversal.\n 2) Using looped playback mode a random playback file will be \n    played back when the current recording ends"),
           indent(1, enable_slot_1_menu_item),
           indent(1, enable_slot_2_menu_item),
           indent(1, enable_slot_3_menu_item),
@@ -2128,7 +2206,7 @@ return {
               -- Guard Only the one text for all of them ran past the help box.
               "The dummy does not guard.",
               "Stand Block holds Back while an attack is in range, by the game's own\nproximity check - projectiles too. Standing only.",
-              "Auto Guard writes the game's own guard flag and blocks even unblockable\nsetups. Not throws.",
+              "Auto Guard writes the game's own guard flag: it blocks without holding Back,\nhighs and lows alike. Not throws.",
               "All Guard holds Back while an attack is in range and picks the height each\nhit needs: down for lows, standing for overheads and jump attacks, the Pose\nfor everything else.",
               "Push Block (All ...) guards like All Guard and pushes, at that strength,\nwithout needing Guard Action Type - so that stays free for what you test next.",
               "Push Block (All ...) guards like All Guard and pushes, at that strength,\nwithout needing Guard Action Type - so that stays free for what you test next.",
@@ -2143,19 +2221,19 @@ return {
               --1 "None",
               --2 "Guard Cancel",
               --3 "Push Block",
-              --4 "Reversal - Character Specific",
+              --4 "Reversal - Char. Specific",
               --5 "Reversal - Recording",
               --6 "Reversal - Specified",
-              --7 "Counter Attack - Character Specific",
+              --7 "Counter - Char. Specific",
               --8 "Counter Attack - Specified",
               --9 "Counter Attack - Recording",
               "No Guard Action will be performed",
-              "The dummy will input a guard cancel manually.\nYou can delay this with the delay option in order to get later GC's\nRandom Guard Action % sets how often it is performed.",
+              "The dummy will input a guard cancel manually.\nYou can delay this with the delay option in order to get later GC's.\nRandom Guard Action % sets how often it is performed.",
               "The dummy will input a push block manually.\nThe game counts button presses inside a 14 Tick window from the block\n($1AB, set to 14 at ROM 0x023966) and rolls on each: presses 1-2 never,\n3rd 25%, 4th 50%, 5th 75%, 6th always (the table at ROM 0x028D50).\nYou can delay this with the delay option in order to get later PB's.\nRandom Guard Action % sets how often it is performed.",
-              "Specify a character specific special move.\nto be performed after the dummy hurt, block, or wakeup",
+              "Specify a character specific special move\nto be performed after the dummy hurt, block, or wakeup.",
               "A recording will be played after the opponent guards, is hurt,\nor wakes up.\nThe recording played can be set in the 'Recording' tab.\nThis can be specified or random.",
               "Specify an input to be performed after the dummy hurt, block,\nor wakeup.",
-              "USE AT YOUR OWN RISK (OFTEN CRASHES)\nA character specific special move, after the dummy blocks or is hit.",
+              "USE AT YOUR OWN RISK (OFTEN CRASHES).\nA character specific special move, after the dummy blocks or is hit.",
               "Specify an action to be performed after the dummy blocks or is hit.\nSame timing machinery as Reversal, minus the wake-up.",
               "A recording will be played after the opponent finishes guarding.\nThe recording played can be set in the 'Recording' tab.\nThis can be specified or random.",
               "Play recording after pushblock",
@@ -2194,7 +2272,7 @@ return {
     {
       name = "Game",
       entries = {
-        integer_menu_item("Game Speed", training_settings, "game_speed", 0, 3, false, 3, 0, "Change the game speed\n0 = normal, 1-3 = turbo 1-3"),
+        integer_menu_item("Game Speed", training_settings, "game_speed", 0, 3, false, 3, 0, "Change the game speed.\n0 = normal, 1-3 = turbo 1-3."),
         checkbox_menu_item("BGM On", training_settings, "bgm_on", false, "Background music on or off.\nIt only takes proper effect after a trip through character select - switch it\nhere and the music comes back quiet. Return to Character Select below does\nthat, and so does Lua Hotkey 4."),
         -- MUTE IDLE SOUNDS (idleSound.lua, user 2026-10-06). Next to BGM On:
         -- both are about what you hear, and neither changes the game.
@@ -2211,15 +2289,10 @@ return {
             gui.text(_x, _y, _prefix .. _self.name .. _suffix, _c, text_default_border_color)
           end,
           validate = function(_self)
-            -- Right auto-repeats while held and this tears the match down, so
-            -- one go per press - the same guard the Play Recording row uses.
-            if _self.last_fired ~= nil and emu.framecount() - _self.last_fired < 15 then
-              return
-            end
-            _self.last_fired = emu.framecount()
             if globals ~= nil and globals.return_to_css ~= nil then globals.return_to_css() end
           end,
-          right = function(_self) _self:validate() end,
+          -- One go per press (right_is_repeat): this tears the match down.
+          right = function(_self) if not right_is_repeat() then _self:validate() end end,
           description = function()
             return "Ends the match and goes back to the character select screen, the same as\nLua Hotkey 4. LP or Right does it.\nRecordings stop, the saved state can no longer be restored, and the trainer\nreadouts are cleared - none of them describe the next match."
           end },
@@ -2240,9 +2313,8 @@ return {
         checkbox_menu_item("Movelist", training_settings, "display_movelist", false,"Shows a character specific move list"),
         checkbox_menu_item("Display Hitboxes", training_settings, "display_hitbox_default",1, "Display hitboxes for P1 and P2"),
         child_of("display_hitbox_default", checkbox_menu_item("Display Pushbox X Center", training_settings, "display_pushbox_axis", false, "Display the x center of the pushbox")),
-        -- "Show" dropped (2026-10-04): with the Frame Meter rows at the end of
-        -- the tab, "< Show Pushbox Distance : X,Y,Triangle >" ran 10px into the
-        -- second column on the same line (test_menu_layout).
+        -- "Show" dropped (2026-10-04): with two columns, "< Show Pushbox
+        -- Distance : X,Y,Triangle >" ran into the second one.
         list_menu_item("Pushbox Distance", training_settings, "show_x_distance", { "Off", "X Only", "X,Y,Triangle"},1,"Gives a numerical / visual representation of the distances between characters"),
         checkbox_menu_item("Show Damage Calc (on P2)", training_settings, "show_damage_calc", false, "This shows a damage calculation.\nDamage calculations are recalculated on hit"),
         checkbox_menu_item("Recording GUI", training_settings, "display_recording_gui", false, "Top left: what records or plays (Slot n or Quick: Recording / Playing /\nPaused). Under it, for about two seconds, what a state save or restore and\nQuick Recording just did (State saved, State not saved: playback, ...)."),
@@ -2294,29 +2366,29 @@ return {
         -- だから要らない).
         checkbox_menu_item("Show GC Stats", training_settings, "display_gc_stats", false, "Guard cancels, one per blocked string in which the game took a direction of your\nGC motion (begun before the block counts too). Pass: a GC came out. Fail: none.\n1P / 2P: the side your character was on - on the left, facing right, is 1P.\nAverages of ticks to the GC, over Passes only. Smaller is a faster GC.\nGC t: from the window opening. Input t: from the final motion's first direction.\nOff and on starts at 0. Counts stop at 99999."),
         -- CHAIN TRAINER (chainTrainer.lua, 2026-10-14; layout approved from a
-        -- mockup). Off / P1 / P2: the side measured. Above Show Air Guard Gaps,
-        -- not under Command Trainer: a row there pulls the second column up
-        -- beside Command Trainer's long value (test_command_trainer,
-        -- test_menu_layout), and Command Trainer stays right under Air Guard
-        -- Gaps as asked. Drawn where Air Guard Gaps is (user, 2026-10-15).
-        list_menu_item("Chain Trainer", training_settings, "chain_trainer", { "Off", "P1", "P2" }, 1, "What the game's chain check did with your presses after each hit of a normal.\nOne mark per tick from 1t, the first tick a new press counts: - hit stop (the\npress is held and judged when it ends), = judged on the tick, . outside it.\nP/K: your presses. |: the cancel came out. CHAIN 6t: taken from the 6t press.\nLATE/EARLY: outside it. MULTI: 2+ buttons pending. NO CHAIN: not from the move.\nLINK 2t/4t: linked from your 2nd free tick, up to 4t would. GAP/EARLY: did not."),
-        checkbox_menu_item("Show Air Guard Gaps", training_settings, "display_air_guard_gap", false,"After each hit of an air chain you BLOCKED. Gap: the ticks you could act before\nthe next hit (|) or your landing (L). 1t is your first tick. A press before it:\nIn Blockstun 14t at 9,13t and P/K after | (row above): thrown away. * your hit.\nPress>Hit: LP 1t>5t (5t) = LP pressed on tick 1, hit on tick 5. (nt) is startup\nas Tick Data counts it. LATE 4t: 4t past the last winning press. NO GAP: (nt)>Gap\nDash > 12t J.LK(5t): theirs, Auto (10) in Action Steps. PreJump > Guard: yours."),
+        -- mockup). Off / P1 / P2: the side measured. Above Show Air Guard Gaps:
+        -- Command Trainer stays right under Air Guard Gaps as asked. Drawn where
+        -- Air Guard Gaps is (user, 2026-10-15).
+        list_menu_item("Chain Trainer", training_settings, "chain_trainer", { "Off", "P1", "P2" }, 1, "What the game's chain check did with your presses after each hit of a normal.\nOne mark per tick from 1t, the first tick a new press counts:\n- hit stop (the press is held and judged when it ends).\n= judged on the tick.\n. outside it.\nP/K: your presses.\n|: the cancel came out.\nCHAIN 6t: taken from the 6t press.\nLATE/EARLY: outside it.\nMULTI: 2+ buttons pending.\nNO CHAIN: not from the move.\nLINK 2t/4t: linked from your 2nd free tick, up to 4t would.\nGAP/EARLY: did not."),
+        checkbox_menu_item("Show Air Guard Gaps", training_settings, "display_air_guard_gap", false,"After each hit of an air chain you BLOCKED. Gap: the ticks you could act before\nthe next hit (|) or your landing (L). 1t is your first tick. A press before it:\nIn Blockstun 14t at 9,13t and P/K after | (row above): thrown away. * your hit.\nPress>Hit: LP 1t>5t (5t) = LP pressed on tick 1, hit on tick 5. (nt) is startup\nas Tick Data counts it. LATE 4t: 4t past the last winning press. NO GAP: (nt)>Gap.\nDash > 12t J.LK(5t): theirs, Auto (10) in Action Steps. PreJump > Guard: yours."),
         -- COMMAND TRAINER (commandTrainer.lua, user 2026-10-11). One row: picking
         -- a command turns it on (analysis/COMMAND_TRAINER_DESIGN.ja.md, section
-        -- 5 - the tab has room for one). Under Show Air Guard Gaps (user,
-        -- 2026-10-11). Its longest value, selected, runs past where the second
-        -- column starts; that is clear only while the second column has no row
-        -- on its line, which holds with Tick Data and Action Timeline on or off
-        -- (analysis/test_command_trainer.lua works it out). Values and help: _ct
+        -- 5). Under Show Air Guard Gaps (user, 2026-10-11). Values and help: _ct
         -- at the top of get_menu().
         _ct_item,
+        -- REVERSAL TRAINER (reversalTrainer.lua; user, 2026-12-24). Off / P1 / P2
+        -- as Chain Trainer: the side measured.
+        list_menu_item("Reversal Trainer", training_settings, "reversal_trainer", { "Off", "P1", "P2" }, 1, "How many Ticks early or late you pressed, after a wake-up, a guard, a hit, an air recovery or a throw escape.\n-2t: 2 Ticks early.\n0t: the first Tick the move can come out on.\n+3t: 3 Ticks late.\nSP: a special, ES or EX. Its 0t is the reversal Tick, magenta on Frame Meter.\nLP to HK, DF, Dash: 0t is the Tick after that.\nBar: one mark a Tick, | is 0t, P/K your presses, the judged one in colour.\nLP to HK though you did a motion: the command was not completed.\n?: no move came out."),
         checkbox_menu_item("Show Frame Trap Trainer", training_settings, "display_frame_trap_trainer", false,"Shows the gap between p2 recovering from hit or block stun\nand the next one, in game Ticks."),
-        checkbox_menu_item("Show IAD Trainer", training_settings, "display_airdash_trainer", 0,"This option shows the HEIGHT of your last few aidashes.\nGreen is best! Red is Worst!"),
+        checkbox_menu_item("Show IAD Trainer", training_settings, "display_airdash_trainer", 0,"This option shows the HEIGHT of your last few air dashes.\nGreen is best! Red is Worst!"),
         checkbox_menu_item("Show Dashes Interval", training_settings, "display_dash_interval_trainer", 0,"Shows how many DISPLAYED frames between dashes - not game Ticks.\nGreen is best! Red is Worst!"),
         checkbox_menu_item("Show Dash Time", training_settings, "display_dash_length_trainer", 0,"Shows how many DISPLAYED frames you dashed for - not game Ticks.\nIf Sas then Smileys describe short hop success.\nGreen is best! Red is Worst!"),
         checkbox_menu_item("Show Dash Attack Cancel Trainer", training_settings, "display_dash_attack_cancel_trainer", false,"Shows the DISPLAYED frames between starting a dash\nand the start of an attack - not game Ticks.\nThis is printed under Dash ATK in the gui."),
         checkbox_menu_item("Show Attack Dash Gap Trainer", training_settings, "display_attack_dash_gap_trainer", false,"Shows the DISPLAYED frames between an attack recovering\nand the start of a dash - not game Ticks.\nThis is printed under Gap BTW ATK Dash in the gui."),
-        checkbox_menu_item("Show Short Hop Counter (Sas)", training_settings, "display_short_hop_counter", false,"Shows how many short hops you.\nhave done in a row on Sasquatch"),
+        -- UNBLOCKABLE (unblockable.lua; user, 2026-12-24: "ザベルのガード不能の時に
+        -- Unblockableと表示", then the rest of the unblockable attacks players know).
+        checkbox_menu_item("Show Unblockable", training_settings, "display_unblockable", false, "Shows \"Unblockable\" over the side just hit when the game did not let it guard: no guard pose allowed in time, the pose dropped with back still held, or an attack no guard stops (Water Jail).\nAny character and move, by the game's own guard rules.\nNothing for a hit that could have been guarded, a throw, the rest of a combo, or a ground attack that hits it in the air.\nStays until that side is next hit, guards or is thrown."),
+        checkbox_menu_item("Show Short Hop Counter (Sas)", training_settings, "display_short_hop_counter", false,"Shows how many short hops you\nhave done in a row on Sasquatch"),
         -- Its line on the ground (shadowGuide.lua, v11.7.28) comes with it: no
         -- switch of its own. A Shadow Guide row under it made the tab one row
         -- longer and put Reset This Tab beside Seq. Command Trainer's long value,
@@ -2334,13 +2406,13 @@ return {
         checkbox_menu_item("Show Curse Timer", training_settings, "show_curse_timer", false,"The curse timer ($156), over each character's head, labelled Curse.\nCounts down while the character is cursed.\nA raw value read straight from the game, not a measurement."),
         checkbox_menu_item("Show PB Timer", training_settings, "show_pb_timer", false,"The push block window ($1AB), over each character's head, labelled PB.\nA blocked hit sets it to 14 (ROM 0x023966) and it counts down from there;\npresses are only counted while it is above zero.\nA raw value read straight from the game, not a measurement."),
         checkbox_menu_item("Show PB PushBack Timer", training_settings, "show_pb_pushback_timer", false,"The push block pushback timer ($1B0), over each character's head, labelled\nPB PushBack.\nA raw value read straight from the game. Show Hit Strength + PB PushBack\nprints the same two numbers at the top left instead of over the heads."),
-        checkbox_menu_item("Show Pursuit Indicator", training_settings, "show_pursuit_indicator", false,"Opponent OK at the top left, from the game's pursuit (OTG) state.\nINCOMPLETE. Two of its three lines have never been drawn - the option that\nguards them exists nowhere - and the labels on the other two disagree about\nwhich side they describe.\nSee analysis/ISSUE-PURSUIT-INDICATOR-001.md before trusting it."),
+        checkbox_menu_item("Show Pursuit Indicator", training_settings, "show_pursuit_indicator", false,"Opponent OK at the top left, from the game's pursuit (OTG) state.\nINCOMPLETE. Two of its three lines have never been drawn - the option that\nguards them exists nowhere - and the labels on the other two disagree about\nwhich side they describe.\nSee ISSUE-PURSUIT-INDICATOR-001.md in analysis before trusting it."),
         -- SHOW JUMP IN TRAINER, MOVED FROM TRAINER (user, 2026-11-21). With Tick
         -- Data and Action Timeline on, Timeline Cut pushed the Trainer tab one
         -- row past its room and Reset This Tab was drawn over the help text.
         -- This one went: it counts displayed frames, has a known bug, and
         -- Meaty Timing's Landed now reads a wake-up jump's landing in Ticks.
-        checkbox_menu_item("Show Jump In Trainer", training_settings, "display_jump_in_trainer", false,"Displays the gap between p2 getting hit and your character landing,\nin DISPLAYED frames - not game Ticks. Known bug: a landing without a hit\ncan still record a gap. For a jump on a wake-up, Meaty Timing's Landed\n(Trainer, under Tick Data) gives the landing in Ticks."),
+        checkbox_menu_item("Show Jump In Trainer", training_settings, "display_jump_in_trainer", false,"Displays the gap between p2 being hit or guarding and your character landing,\nin DISPLAYED frames - not game Ticks. A landing that touched nothing is left\nout. For a jump on a wake-up, Meaty Timing's Landed (Trainer, under Tick\nData) gives the landing in Ticks."),
         checkbox_menu_item("Show Hit Strength + PB PushBack", training_settings, "show_move_strength", false,"Four lines at the top left: the strength of the attack each character was last\nhit by ($59), and each one's push block pushback timer ($1B0).\nAdded while chasing a delayed-pushback bug. Raw values, no measurement."),
         checkbox_menu_item("Show Projectile Allocation", training_settings, "show_projectile_count_limiter", false,"The projectile allocation value ($FFF9BE) in hex, near the top of the screen.\nThe game's own budget for what can be on screen at once.\nA readout, not a limiter - nothing here changes the value."),
         -- A CHECK ON THE TOOL, NOT PRACTICE (user, 2026-09-28): it counts
@@ -2356,6 +2428,77 @@ return {
 }
 end
 
+
+-- ONE COLUMN THAT SCROLLS, AND THE HELP BESIDE IT (user, 2026-12-24).
+--
+-- Two fixed columns of eleven held 22 rows. The Trainer tab was at 22 with Tick
+-- Data and Action Timeline on, so a new row meant taking another one off, and a
+-- row's help was read at the foot of the panel. The list scrolls now, so a tab
+-- has no upper limit, and the help stands next to the rows.
+--
+-- WHAT THE STICK DOES IS UNTOUCHED: up and down step through the rows in their
+-- order, left and right change the value. Only which rows are drawn is new.
+--
+-- Glyphs are 4px. A row has 51 characters, counting its indent and the "< " and
+-- " >" of the cursor; the help has 36. test_menu_layout.lua holds every row in
+-- every value, and every help text, against these numbers.
+menu_layout = {
+  left = 6, top = 15, right = 378, bottom = 207, -- actionSequenceEditor.lua draws the same frame
+  x = 16, y = 38, row_height = 10, rows = 16, cols = 51,
+  bar_x = 222, bar_width = 2,
+  help_x = 229, help_cols = 36, help_height = 8, help_lines = 20,
+}
+
+-- How many rows are scrolled off above the first one drawn. The list stands
+-- still until the cursor comes within two rows of an edge with more behind it,
+-- so the next rows are always in sight. _cursor is its place among the rows
+-- shown, nil on the tab bar - which shows a tab from its top.
+local MENU_ROWS_AHEAD = 2
+function menu_scrolled_to(_scrolled, _cursor, _count)
+  if _cursor == nil then return 0 end
+  local _rows = menu_layout.rows
+  _scrolled = math.min(_scrolled, _cursor - MENU_ROWS_AHEAD - 1)
+  _scrolled = math.max(_scrolled, _cursor + MENU_ROWS_AHEAD - _rows)
+  return math.max(0, math.min(_scrolled, _count - _rows))
+end
+
+-- THE HELP IS WRAPPED HERE, NOT IN THE TEXTS.
+--
+-- They were broken by hand for the 79 characters of the block they used to sit
+-- in. A break after a full stop, a colon, ! or ? is meant and stays; any other
+-- was only there to fit, and the line runs on. So a text needs no breaks of its
+-- own: end a line with a full stop where a new one has to start.
+--
+-- A mark of the screen standing by itself (. * |) goes with the word after it:
+-- "* your hit" broken after the * reads as nothing at all. \1 stands for the
+-- space between them until the lines are made.
+local _help_in, _help_out = nil, nil
+function menu_help_text(_text)
+  if _text == _help_in then return _help_out end
+  local _joined = _text:gsub("([^%.:!%?\n]) *\n *", "%1 "):gsub(" ([%.%*|]) ", " %1\1")
+  local _lines = {}
+  for _paragraph in (_joined .. "\n"):gmatch("(.-)\n") do
+    local _line = ""
+    for _word in _paragraph:gmatch("%S+") do
+      if _line == "" then
+        _line = _word
+      elseif #_line + 1 + #_word <= menu_layout.help_cols then
+        _line = _line .. " " .. _word
+      else
+        _lines[#_lines + 1] = _line
+        _line = _word
+      end
+    end
+    _lines[#_lines + 1] = _line
+  end
+  _help_in = _text
+  _help_out = table.concat(_lines, "\n"):gsub("\1", " ")
+  return _help_out
+end
+
+-- Rows scrolled off above the first one drawn. One number for every tab: the
+-- tab only changes on the tab bar, and there each one is shown from its top.
+local menu_scrolled = 0
 
 main_menu_selected_index = 1
 is_main_menu_selected = true
@@ -2426,6 +2569,20 @@ function dec_graph()
   end
 end
 local is_main_menu_selected = true
+
+-- A DIRECTION HELD AS THE CURSOR COMES TO THE TAB BAR LEAVES IT THERE.
+--
+-- The hold repeats, so it stepped off the bar again within four frames and into
+-- the list from the other end. Let go and pressed again, it steps in as always.
+local tab_bar_held = { up = false, down = false }
+local function menu_way_down(_way)
+  return P1.input.down[_way] == true or P2.input.down[_way] == true
+end
+local function rest_on_tab_bar()
+  is_main_menu_selected = true
+  for _way in pairs(tab_bar_held) do tab_bar_held[_way] = menu_way_down(_way) end
+end
+
 menuModule = {
     ["registerStart"] = function()
       return{
@@ -2438,19 +2595,35 @@ menuModule = {
     ["guiRegister"] = function()
       p1_reversal_names = set_p1_reversal_names()
       p2_reversal_names = set_p2_reversal_names()
-      p1_reversal_list_menu_item = list_menu_item("P1 Reversal List", training_settings, "p1_reversal_list", p1_reversal_names, 1, nil, "These are 1f reversals triggered with code hacks. The inputs are not performed.\nPlease use caution! For instance throws cannot be done with lights\nEX should be done with the ES value" )
-      p2_reversal_list_menu_item = list_menu_item("P2 Reversal List", training_settings, "p2_reversal_list", p2_reversal_names, 1, nil, "These are 1f reversals triggered with code hacks. The inputs are not performed.\nPlease use caution! For instance throws cannot be done with lights\nEX should be done with the ES value")
-      p2_reversal_list_menu_item.is_disabled = char_specific_reversal_is_disabled
-
-      p2_reversal_strength_menu_item = list_menu_item("Reversal Strength", training_settings, "p2_reversal_strength", { "Light", "Medium","Heavy","ES"}, 1, nil, "The strength of the reversal,\nPlease use normal game values (e.g. EX for EX moves)")
-      p2_reversal_strength_menu_item.is_disabled = char_specific_reversal_is_disabled
-      
-      menu = get_menu()
-      
+      -- dummyState.lua reads these two every frame, menu or not.
       if globals then
         globals.p1_current_move_list = p1_reversal_names
         globals.p2_current_move_list = p2_reversal_names
       end
+
+      -- NO ROWS FOR A MENU THAT IS NOT ON SCREEN.
+      --
+      -- Every row was made again on every drawn frame with the menu closed too:
+      -- about 100 KB a frame for the collector, more than the rest of the tool
+      -- together, and nothing reads them until the menu opens - when they are
+      -- made again anyway, on that same frame. The first call makes them either
+      -- way, so that menu is a table from the start.
+      if menu ~= nil and not (globals and globals.show_menu) then
+        gui.box(0,0,0,0,0,0) -- if we don't draw something, what we drawed from last frame won't be cleared
+        return
+      end
+
+      p1_reversal_list_menu_item = list_menu_item("P1 Reversal List", training_settings, "p1_reversal_list", p1_reversal_names, 1, nil, "These are 1f reversals triggered with code hacks. The inputs are not performed.\nPlease use caution! For instance throws cannot be done with lights.\nEX should be done with the ES value." )
+      p2_reversal_list_menu_item = list_menu_item("P2 Reversal List", training_settings, "p2_reversal_list", p2_reversal_names, 1, nil, "These are 1f reversals triggered with code hacks. The inputs are not performed.\nPlease use caution! For instance throws cannot be done with lights.\nEX should be done with the ES value.")
+      p2_reversal_list_menu_item.is_disabled = char_specific_reversal_is_disabled
+      p2_reversal_list_menu_item.skip = p2_reversal_unlisted
+      p2_reversal_list_menu_item.warn = p2_reversal_refusal
+      p2_reversal_list_menu_item.warning = p2_reversal_refusal
+
+      p2_reversal_strength_menu_item = list_menu_item("Reversal Strength", training_settings, "p2_reversal_strength", { "Light", "Medium","Heavy","ES"}, 1, nil, "The strength of the reversal.\nPlease use normal game values (e.g. EX for EX moves)")
+      p2_reversal_strength_menu_item.is_disabled = char_specific_reversal_is_disabled
+      
+      menu = get_menu()
 
         -- THE EDITOR REPLACES THIS PANEL WHILE IT IS OPEN.
         --
@@ -2479,11 +2652,15 @@ menuModule = {
             end
           end
       
+          for _way, _held in pairs(tab_bar_held) do
+            tab_bar_held[_way] = _held and menu_way_down(_way)
+          end
+
           function _sub_menu_down()
             sub_menu_selected_index = sub_menu_selected_index + 1
             _current_entry = menu[main_menu_selected_index].entries[sub_menu_selected_index]
             if sub_menu_selected_index > #menu[main_menu_selected_index].entries then
-              is_main_menu_selected = true
+              rest_on_tab_bar()
             elseif _current_entry.is_disabled ~= nil and _current_entry.is_disabled() then
               _sub_menu_down()
             end
@@ -2493,14 +2670,15 @@ menuModule = {
             sub_menu_selected_index = sub_menu_selected_index - 1
             _current_entry = menu[main_menu_selected_index].entries[sub_menu_selected_index]
             if sub_menu_selected_index == 0 then
-              is_main_menu_selected = true
+              rest_on_tab_bar()
             elseif _current_entry.is_disabled ~= nil and _current_entry.is_disabled() then
               _sub_menu_up()
             end
           end
       
           if check_input_down_autofire(player_objects[1], "down", _vertical_autofire_rate) or check_input_down_autofire(player_objects[2], "down", _vertical_autofire_rate) then
-            if is_main_menu_selected then
+            if is_main_menu_selected and tab_bar_held.down then
+            elseif is_main_menu_selected then
               is_main_menu_selected = false
               sub_menu_selected_index = 0
               _sub_menu_down()
@@ -2517,7 +2695,8 @@ menuModule = {
           end
       
           if check_input_down_autofire(player_objects[1], "up", _vertical_autofire_rate) or check_input_down_autofire(player_objects[2], "up", _vertical_autofire_rate) then
-            if is_main_menu_selected then
+            if is_main_menu_selected and tab_bar_held.up then
+            elseif is_main_menu_selected then
               is_main_menu_selected = false
               sub_menu_selected_index = #menu[main_menu_selected_index].entries + 1
               _sub_menu_up()
@@ -2581,36 +2760,28 @@ menuModule = {
             end
           end
 
+      -- HP GOES BACK TO THE TABS (user, 2026-12-24). A tab can be twenty-four
+      -- rows long, and the way up was a press a row, or a hold that ran on over
+      -- the tab bar to the last row. Position keeps the HP of its own: it is the
+      -- row right under the bar. A box keeps the buttons it says it has.
       if P1.input.pressed.HP or P2.input.pressed.HP then
         if is_main_menu_selected then
         elseif _current_entry.hp then
           _current_entry:hp()
           mark_training_settings_dirty()
+        elseif not current_popup then
+          rest_on_tab_bar()
         end
       end
       
           -- screen size 383,223
+          local _layout = menu_layout
           local _gui_box_bg_color = MENU_STYLE.panel_fill
           local _gui_box_outline_color = MENU_STYLE.panel_outline
-          local _menu_box_left = 23
-          local _menu_box_top = 15
-          local _menu_box_right = 360
-          -- TALLER BY TWELVE, FOR THE DESCRIPTION BLOCK.
-          --
-          -- The description is drawn from a fixed offset above this edge and
-          -- the legend sits below it, which left room for four lines. Rows
-          -- documented in more than four ran off the panel and over the input
-          -- bar, unreadable, with no sign that anything was missing - the Tick
-          -- Data row had twelve (user screenshot, 2026-09-13).
-          --
-          -- Six lines now: 150 to 190 inclusive, with the legend clear of them
-          -- at 199. analysis/test_menu_layout.lua measures it and fails on a
-          -- description that does not fit.
-          local _menu_box_bottom = 207
-          gui.box(_menu_box_left, _menu_box_top, _menu_box_right, _menu_box_bottom, _gui_box_bg_color, _gui_box_outline_color)
+          gui.box(_layout.left, _layout.top, _layout.right, _layout.bottom, _gui_box_bg_color, _gui_box_outline_color)
       
-          local _bar_x = _menu_box_left + 10
-          local _bar_y = _menu_box_top + 6
+          local _bar_x = _layout.left + 10
+          local _bar_y = _layout.top + 6
           local _base_offset = 0
           for i = 1, #menu do
             local _offset = 0
@@ -2630,24 +2801,32 @@ menuModule = {
           end
       
       
-          local _menu_x = _menu_box_left + 10
-          local _menu_y = _menu_box_top + 23
-          local _menu_y_interval = 10
-          local _menu_x_interval = 10
-          local _menu_y_second_column = false
-          local _draw_index = 0
-          for i = 1, #menu[main_menu_selected_index].entries do            
-            if menu[main_menu_selected_index].entries[i].is_disabled == nil or not menu[main_menu_selected_index].entries[i].is_disabled() then
-              if _draw_index > 10 then _menu_x_interval = 150 else _menu_x_interval = 0 end
-              if _draw_index > 10 then _menu_y_second_column = true else _menu_y_second_column = false end
-              local _row_x = menu_row_x(menu[main_menu_selected_index].entries[i], _menu_x + _menu_x_interval)
-              if not _menu_y_second_column then 
-                menu[main_menu_selected_index].entries[i]:draw(_row_x, _menu_y + _menu_y_interval * _draw_index, not is_main_menu_selected and not current_popup and sub_menu_selected_index == i)
-              else 
-                menu[main_menu_selected_index].entries[i]:draw(_row_x, (_menu_y - 110) + _menu_y_interval * _draw_index, not is_main_menu_selected and not current_popup and sub_menu_selected_index == i)
-              end 
-              _draw_index = _draw_index + 1
+          -- The rows a condition hides are not in the list at all, so the cursor's
+          -- place in it is not sub_menu_selected_index. Should the row under the
+          -- cursor be one of them, the last one shown before it stands for it.
+          local _entries = menu[main_menu_selected_index].entries
+          local _shown, _cursor = {}, nil
+          for i = 1, #_entries do
+            if _entries[i].is_disabled == nil or not _entries[i].is_disabled() then
+              _shown[#_shown + 1] = i
+              if not is_main_menu_selected and i <= sub_menu_selected_index then _cursor = #_shown end
             end
+          end
+          menu_scrolled = menu_scrolled_to(menu_scrolled, _cursor, #_shown)
+          for n = 1, math.min(_layout.rows, #_shown - menu_scrolled) do
+            local i = _shown[menu_scrolled + n]
+            _entries[i]:draw(menu_row_x(_entries[i], _layout.x), _layout.y + _layout.row_height * (n - 1),
+              not is_main_menu_selected and not current_popup and sub_menu_selected_index == i)
+          end
+
+          -- Where the rows drawn are among all of them, when they do not all fit.
+          if #_shown > _layout.rows then
+            local _height = _layout.row_height * _layout.rows - 4
+            local _thumb = math.floor(_height * _layout.rows / #_shown)
+            local _thumb_y = _layout.y + math.floor((_height - _thumb) * menu_scrolled / (#_shown - _layout.rows))
+            local _bar_right = _layout.bar_x + _layout.bar_width
+            gui.box(_layout.bar_x, _layout.y, _bar_right, _layout.y + _height, MENU_STYLE.scroll_track, MENU_STYLE.scroll_track)
+            gui.box(_layout.bar_x, _thumb_y, _bar_right, _thumb_y + _thumb, MENU_STYLE.scroll_thumb, MENU_STYLE.scroll_thumb)
           end
       
           -- recording slots special display
@@ -2657,14 +2836,17 @@ menuModule = {
           -- end
       
           if not is_main_menu_selected then
-            if menu[main_menu_selected_index].entries[sub_menu_selected_index].legend then
-              gui.text(_menu_x, _menu_box_bottom - 8, menu[main_menu_selected_index].entries[sub_menu_selected_index]:legend(), text_disabled_color, text_default_border_color)
+            local _selected_entry = _entries[sub_menu_selected_index]
+            local _legend = _selected_entry.legend and _selected_entry:legend() or nil
+            if _selected_entry.hp == nil and not current_popup then
+              _legend = (_legend and _legend .. "   " or "") .. "HP: Back to tabs"
             end
-            draw_entry_warning(menu[main_menu_selected_index].entries[sub_menu_selected_index],
-              _menu_box_right - 10, _menu_box_bottom - 8)
-            if menu[main_menu_selected_index].entries[sub_menu_selected_index].description then
-              local description = menu[main_menu_selected_index].entries[sub_menu_selected_index]:description()
-              gui.text(_menu_x, _menu_box_bottom - 57, description, text_disabled_color, text_default_border_color)
+            if _legend then
+              gui.text(_layout.x, _layout.bottom - 8, _legend, text_disabled_color, text_default_border_color)
+            end
+            draw_entry_warning(_selected_entry, _layout.right - 10, _layout.bottom - 8)
+            if _selected_entry.description then
+              gui.text(_layout.help_x, _layout.y, menu_help_text(_selected_entry:description()), text_disabled_color, text_default_border_color)
             end
           end
       
@@ -2672,9 +2854,10 @@ menuModule = {
           if current_popup then
             gui.box(current_popup.left, current_popup.top, current_popup.right, current_popup.bottom, _gui_box_bg_color, _gui_box_outline_color)
       
-            _menu_x = current_popup.left + 10
-            _menu_y = current_popup.top + 9
-            _draw_index = 0
+            local _menu_x = current_popup.left + 10
+            local _menu_y = current_popup.top + 9
+            local _menu_y_interval = _layout.row_height
+            local _draw_index = 0
 
             if current_popup.title then
               gui.text(_menu_x, _menu_y, current_popup.title, text_selected_color, text_default_border_color)

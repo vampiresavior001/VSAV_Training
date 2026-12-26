@@ -13,6 +13,16 @@ local actionSequenceRunnerModule = require './scripts/actionSequenceRunner'
 -- there and the readout never drew.
 local debugKnockdownModule = require "./scripts/debugKnockdown"
 
+-- WHERE ANOTHER FILE'S READOUT GOES (reversalTrainer.lua): the top left, under
+-- what this file has drawn there this frame. Only this file knows what that
+-- was, so each block says how far down it reached. Beside the push block button
+-- list rather than under it while PB Stats is on: the list grows with every
+-- press, and the readout would move with it.
+local free = { x = 21, y = 37 }
+local function reached(y)
+	if y + 3 > free.y then free.y = y + 3 end
+end
+
 -- WHY All Guard IS HOLDING BACK, ON SCREEN.
 --
 -- The knockdown logger only records inside an episode, so a WHIFF - which is
@@ -107,6 +117,7 @@ local function draw_fd()
 			_row = _row + 1
 		end
 	end
+	if _row > 0 then reached(mid_height + _row * 9 - 2) end
 end
 
 local function draw_rec()
@@ -129,6 +140,8 @@ local function draw_rec()
 
 	mid_width =  23
 	mid_height = 38
+	-- The message line under the box counts as taken whether it is up or not.
+	reached(mid_height + 17)
 	if recording and playing then
 		gui.rect(mid_width - 2, mid_height - 1, mid_width + 125, mid_height + 7, "#ff0000")
 		gui.text( mid_width, mid_height, name..": Recording While Playing")
@@ -346,6 +359,7 @@ local function draw_air_guard_gap()
 		if _n > _w then _w = _n end
 	end
 	gui.box(x - 2, y - 1, x + _w * CH + 2, y + #_lines * ROW, "#00000099", "#00000055")
+	reached(y + #_lines * ROW)
 	for _i, _l in ipairs(_lines) do
 		local _cx = x
 		for _, _c in ipairs(_l) do
@@ -507,6 +521,8 @@ local function draw_pb_stats()
 	end
 	gui.box(PB_STATS_X - 2, PB_STATS_Y - 1, PB_STATS_X + _w * CH + 2,
 		PB_STATS_Y + #_lines * PB_STATS_ROW, "#00000099", "#00000055")
+	free.x = PB_STATS_X
+	reached(PB_STATS_Y + #_lines * PB_STATS_ROW)
 	for _i, _l in ipairs(_lines) do
 		local _x, _y = PB_STATS_X, PB_STATS_Y + (_i - 1) * PB_STATS_ROW
 		for _, _c in ipairs(_l) do
@@ -568,6 +584,7 @@ local function draw_gc_stats()
 	if _o.display_pb_stats ~= true and _o.mo_enable_frame_data ~= true
 	   and _o.display_air_guard_gap ~= true and _o.display_recording_gui ~= true then
 		_x0, _y0 = GCS.LEFT, blocks_top()
+		reached(_y0 + _h)
 	else
 		_x0, _y0 = GCS.RIGHT - 2 - _w * CH, GCS.BOTTOM - _h
 	end
@@ -935,6 +952,7 @@ local function draw_gc_frequency_counter()
 	if _opp >= 8 and _want >= 0 then
 		_c = (math.abs(_got - _want) <= 5) and "#00FF00" or "#FF0000"
 	end
+	reached(43)
 	-- The setting as the menu names it, not its index: freq=1 read as 1%.
 	gui.text(21, 36, string.format("Random Guard Action %s opp=%d roll+=%d arm=%d seq=%d drop=%d wait=%d",
 		(_want >= 0) and (_want .. "%") or "?", _opp, _true, gc_fires or 0, _seq, _drop, _wait), _c)
@@ -975,6 +993,7 @@ local function draw_step_wait_ticks()
 	for _i, _l in ipairs(_lines) do
 		if _i > WAIT_LOG_ROWS then break end
 		gui.text(21, _y + (_i - 1) * 9, _l, "#FFFF00")
+		reached(_y + _i * 9 - 2)
 	end
 end
 
@@ -1320,9 +1339,17 @@ local hudModule = {
     ["PB_STATS_X"] = PB_STATS_X,
     ["blocks_top"] = blocks_top,
     ["draw_air_guard_gap"] = draw_air_guard_gap,
+    -- Under the Chain Trainer as well: the master script draws that after this
+    -- file and before the readout this is for.
+    ["free_place"] = function()
+		local _cht = package.loaded["./scripts/chainTrainer"]
+		if type(_cht) == "table" and _cht.bottom ~= nil then reached(_cht.bottom) end
+		return free.x, free.y
+    end,
     ["registerStart"] = function()
     end,
     ["guiRegister"] = function()
+		free.x, free.y = 21, 37
 		draw_fd()
 		-- PROTECTED, BECAUSE WHAT COMES AFTER IT MATTERS MORE.
 		--

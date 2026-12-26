@@ -182,17 +182,17 @@ function make_input_set(_value)
          globals.jump_in_attack_start = emu.framecount()
         end
 
-        -- KNOWN BUG, DEFERRED 2026-08-20.
+        -- A LANDING USES ITS HIT UP (the start is cleared below, and by a state
+        -- load in the master).
         --
-        -- jump_in_attack_start is never cleared once a reading is taken, so a
-        -- landing that hit NOTHING is still measured against the previous
-        -- jump-in's start. The diff < 30 guard hides it most of the time, but
-        -- jump again quickly and a bogus number is recorded as if it were a
-        -- jump-in. The fix is to nil the start here after using it, so nothing
-        -- is measured until the next airborne hit sets it again.
+        -- jump_in_attack_start used to stay once a reading was taken, so a
+        -- landing that hit NOTHING was measured against the jump-in before it.
+        -- The diff < 30 guard hid that most of the time; a quick second jump
+        -- got through it, and so did the first landing after a state load, as a
+        -- large negative number: the load takes the frame count back.
         --
-        -- Two more things are wrong with this trainer while it is being
-        -- touched: p2_is_blocking_or_hit ($8805 == 2) is BLOCK as well as hit,
+        -- Two more things are wrong with this trainer:
+        -- p2_is_blocking_or_hit ($8805 == 2) is BLOCK as well as hit,
         -- so the menu's "p2 getting hit" is not what is measured; and both
         -- edges are taken with emu.framecount(), i.e. DISPLAYED frames.
         -- rawStateService.lua already has the tick/frame truth (ticker,
@@ -212,6 +212,7 @@ function make_input_set(_value)
             end
             end
           end
+          globals.jump_in_attack_start = nil
         end
 
         if current.p1_is_blocking_or_hit and not prev.p1_is_blocking_or_hit then

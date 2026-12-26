@@ -186,9 +186,11 @@ function get_moves_Victor()
 end
 function get_moves_Zabel()
     -- 00 = Skull Sting
-    -- 02 = Air Death Hurricane   = Death Hurricane. The move exists on the
-    --                            ground too and the command is the same, but
-    --                            this VALUE is the air one - see isActionStepOnly
+    -- 02 = Air Death Hurricane   = Death Hurricane, on the ground as well: QCB + K
+    --                            writes 02 standing and in the air (ROM
+    --                            0x03698C), and the first stage of the move
+    --                            picks its animation off $38 (0x036D34), four
+    --                            strengths each way
     -- 04 = Death Voltage
     -- 06 = Skull Punish
     -- 08 = Evil Scream
@@ -198,9 +200,14 @@ function get_moves_Zabel()
     -- 10 = Guard Cancel
     -- 12 = Taunt
     -- 14 = Incomplete no animation
+    --
+    -- DEATH HURRICANE STANDS LAST. It was kept out of Character Specific until
+    -- 2026-12-25, and p2_reversal_list saves a position in this list: any place
+    -- higher up would move every choice saved below it. The name keeps its
+    -- "Air" because Action Steps save the name; list_name is what the list says
+    -- (user, 2026-12-26: it is called Death Hurricane).
     return {
         {value = 0x00, name = "Skull Sting",            conditions = {}, isReversalMove = true  },
-        {value = 0x02, name = "Air Death Hurricane",    conditions = {}, isReversalMove = false , isActionStepOnly = true },
         {value = 0x04, name = "Death Voltage",          conditions = {}, isReversalMove = true  , isEX = true },
         {value = 0x06, name = "Skull Punish",           conditions = {}, isReversalMove = true  },
         {value = 0x08, name = "Evil Scream",            conditions = {}, isReversalMove = true  , isEX = true },
@@ -209,7 +216,40 @@ function get_moves_Zabel()
         {value = 0x0E, name = "Pursuit",                conditions = {}, isReversalMove = false , isPursuit = true },
         {value = 0x10, name = "Guard Cancel",           conditions = {}, isReversalMove = true  },
         {value = 0x12, name = "Taunt",                  conditions = {}, isReversalMove = true  },
+        {value = 0x02, name = "Air Death Hurricane",    conditions = {}, isReversalMove = true  , list_name = "Death Hurricane" },
     }
+end
+-- TWO OF ANAKARIS'S ROWS RESET THE MACHINE IF THEY ARE JUST WRITTEN (user,
+-- 2026-12-26).
+--
+-- Character Specific writes a move's id and skips the game's command code, and
+-- with it whatever that code asks first. A row with a refusal is asked instead:
+-- nil is "write it", anything else is why not, in the words the menu shows.
+-- guardCancel.lua asks in front of the write and menu.lua to draw the row, so
+-- the two cannot disagree. Action Steps never ask: they enter the command, and
+-- the game does its own asking.
+--
+-- OUT sends back the projectile IN took. $A6 is its kind, FF for none, and the
+-- game's command asks 0x03E626, which lets these ten through. Written with FF,
+-- the shout that goes with the move (0x004424) looks FF up past the end of its
+-- table and jumps into data. What 0x03E626 asks further, by kind - none still on
+-- screen, on the ground, in the air - is skipped, as it is for every other row.
+local OUT_SENDS = {
+    [0x00] = true, [0x02] = true, [0x04] = true, [0x0B] = true, [0x0C] = true,
+    [0x12] = true, [0x1E] = true, [0x2D] = true, [0x33] = true, [0x38] = true,
+}
+local function out_refusal()
+    if OUT_SENDS[memory.readbyte(0xFF8800 + 0xA6)] then return nil end
+    return "No absorbed projectile: OUT does not run."
+end
+-- Float is no command of his: nothing of his writes 0x0C. The hover is entered at
+-- 0x03DA16, which sets it up; 0x0C (0x03C47C) goes on with one that never was.
+--
+-- unlisted: the P2 Reversal List steps over the row (user, 2026-12-26). The row
+-- itself stays, because p2_reversal_list saves a position, and the refusal stays
+-- for a saved position that still points here.
+local function float_refusal()
+    return "Float cannot be a reversal: it never runs."
 end
 function get_moves_Anakaris()
     -- 00 = Coffin
@@ -221,7 +261,12 @@ function get_moves_Anakaris()
     -- 0C = Float
     -- 0E = Pit to Underworld
     -- 10 = P.Magic
-    -- 1E = P.Magic
+    -- 1E = an unused EX move: P.Salvation's routine (ROM 0x03CF14) with another
+    --      second attack. The code that would start it (0x03BB12, 3 levels) is
+    --      jumped to by nothing, so no input gives it. Its row was a second
+    --      "Pharoah Magic" until 2026-12-25, and the lookup, by name then, kept
+    --      the LAST match, so both rows gave 1E. It stays because
+    --      p2_reversal_list saves a position in this list.
     -- 12 = Pursuit
     -- 14 = P.Salvation
     -- 16 = Pit of Blame
@@ -244,14 +289,14 @@ function get_moves_Anakaris()
     return {
         {value = 0x00, name = "Coffin",             conditions = {}, isReversalMove = true },
         {value = 0x02, name = "Spell of Turn - IN", conditions = {}, isReversalMove = true },
-        {value = 0x04, name = "Spell of Turn - OUT",conditions = {}, isReversalMove = true },
+        {value = 0x04, name = "Spell of Turn - OUT",conditions = {}, isReversalMove = true , refusal = out_refusal },
         {value = 0x06, name = "Curse",              conditions = {}, isReversalMove = true },
         {value = 0x08, name = "Cobra Blow",         conditions = {}, isReversalMove = true },
         {value = 0x0A, name = "Hands",              conditions = {}, isReversalMove = true },
-        {value = 0x0C, name = "Float",              conditions = {}, isReversalMove = true },
+        {value = 0x0C, name = "Float",              conditions = {}, isReversalMove = true , refusal = float_refusal, unlisted = true },
         {value = 0x0E, name = "Pit to Underworld",  conditions = {}, isReversalMove = true  , isEX = true },
         {value = 0x10, name = "Pharoah Magic",      conditions = {}, isReversalMove = true  , isEX = true },
-        {value = 0x1E, name = "Pharoah Magic",      conditions = {}, isReversalMove = true  , isEX = true },
+        {value = 0x1E, name = "P. Salvation (Unused)", conditions = {}, isReversalMove = true , isEX = true },
         {value = 0x14, name = "P. Salvation",       conditions = {}, isReversalMove = true  , isEX = true },
         {value = 0x1C, name = "Pharoah Decoration", conditions = {}, isReversalMove = true  , isEX = true },
         {value = 0x12, name = "Pursuit",            conditions = {}, isReversalMove = false , isPursuit = true },
@@ -259,10 +304,10 @@ function get_moves_Anakaris()
         {value = 0x18, name = "Guard Cancel",       conditions = {}, isReversalMove = false },
         -- FIX: a second "Pit of Blame" entry sat here with value 0x1C, which
         -- is a super (Pharaoh Decoration - see the note above the list; when
-        -- this was removed the list still had it as P. Salvation). Name lookups
-        -- (dummyState.lua get_p2_char_specific_reversal) keep the LAST match,
-        -- so picking "Pit of Blame" in the menu silently poked 0x1C instead of
-        -- the correct 0x16 above. Duplicate removed.
+        -- this was removed the list still had it as P. Salvation). The lookup
+        -- (dummyState.lua get_p2_char_specific_reversal) was by name then and
+        -- kept the LAST match, so picking "Pit of Blame" in the menu silently
+        -- poked 0x1C instead of the correct 0x16 above. Duplicate removed.
         {value = 0x1A, name = "Taunt",              conditions = {}, isReversalMove = true  },
     }
 end
@@ -408,9 +453,17 @@ function get_moves_QBee()
     -- 08 = Pursuit
     -- 0A = QJ
     -- 0C = +B
-    -- 10 = Taunt
-    -- 12 = R.M.
-    -- 14 = Not allocated - Can crash
+    -- 0E = Taunt
+    -- 10 = R.M.
+    -- 12 and up are not hers: the table of her specials ends at 10 (ROM
+    --      0x049456). 12 lands inside +B and never ends - she sank to Y 18 and
+    --      stayed there until something hit her (2026-12-25).
+    --
+    -- THESE TWO WERE 10 AND 12 until 2026-12-25, so "Taunt" gave R.M. and "R.M."
+    -- the one that never ends. START writes 0E (0x04937A) and 623 + K writes 10
+    -- (0x04938A); vsavscriptv2.lua's R.M. readout keys on the same 10
+    -- ($105-$106 = 0x0110). Only the values moved: p2_reversal_list saves a
+    -- position in this list.
     return {
         {value = 0x00, name = "Delta-A",    conditions = {}, isReversalMove = true  },
         {value = 0x02, name = "SxP",        conditions = {}, isReversalMove = true  },
@@ -419,8 +472,8 @@ function get_moves_QBee()
         {value = 0x08, name = "Pursuit",    conditions = {}, isReversalMove = false , isPursuit = true },
         {value = 0x0A, name = "QJ",         conditions = {}, isReversalMove = true  , isEX = true},
         {value = 0x0C, name = "+B",         conditions = {}, isReversalMove = true  , isEX = true},
-        {value = 0x10, name = "Taunt",      conditions = {}, isReversalMove = true  },
-        {value = 0x12, name = "R.M.",       conditions = {}, isReversalMove = true  },
+        {value = 0x0E, name = "Taunt",      conditions = {}, isReversalMove = true  },
+        {value = 0x10, name = "R.M.",       conditions = {}, isReversalMove = true  },
         -- {value = 0x14, name = "Pursuit", conditions = {}, isReversalMove = false},
     }
 end
@@ -597,7 +650,15 @@ local character_command_registry = {
         -- key keeps the data's spelling and the row reads the right one.
         ["Pharoah Magic"]      = {type="sequence", sequence={{"MK"},{"LP"},{"down"},{"LK"},{"MP"}}, display_name="Pharaoh Magic", verified=true, source_note="fc2 darkstalkers: MK LP 2 LK MP"},
         ["P. Salvation"]       = {type="sequence", sequence={{"HK"},{"MP"},{"down"},{"MK"},{"HP"}}, display_name="Pharaoh Salvation", verified=true, source_note="fc2 darkstalkers: HK MP 2 MK HP"},
-        ["Pharoah Decoration"] = {type="sequence", sequence={{"HK"},{"MP"},{"LK"},{"down"},{"LP"},{"MK"},{"HP"}}, display_name="Pharaoh Decoration", verified=true, source_note="fc2 darkstalkers: HK MP LK 2 LP MK HP"},
+        -- HK MP LK 2 LP MK HP, WITH AN MK HP PUT IN AFTER THE 2. The recognizer
+        -- (0x02A0C8) ignores presses it is not waiting for, so the command alone
+        -- also completes Salvation (HK MP 2 MK HP) on its last HP, and Salvation
+        -- is asked first (0x03B86E, Decoration 0x03B87C): 0x14 came out every
+        -- time (2026-12-26). The extra MK HP completes Salvation early, while the
+        -- dummy is still in stun and 0x02918A refuses it, which clears its
+        -- progress; Decoration is waiting for LP and does not see them. Where the
+        -- dummy is already free, Salvation still comes out.
+        ["Pharoah Decoration"] = {type="sequence", sequence={{"HK"},{"MP"},{"LK"},{"down"},{"MK"},{"HP"},{"LP"},{"MK"},{"HP"}}, display_name="Pharaoh Decoration", verified=true, source_note="fc2 darkstalkers: HK MP LK 2 LP MK HP"},
         ["Pit of Blame"]       = {type="dedicated", handler="pit_of_blame", verified=true},
         ["Cobra Blow"]                  = {type="motion", motion="46", allowed_buttons={"LP","MP","HP","EXP"}, verified=true, source_note="Mizuumi: 46LP"},
         -- The game data calls these "Hands" and "Curse". They are Mummy Drop on
@@ -674,8 +735,6 @@ local character_command_registry = {
         -- move: Mizuumi lists it without a J. prefix, so the ground one is the
         -- same command. Not air-only, so no "(Air)" on the row - the name just
         -- drops the word the data carries (user, 2026-09-05).
-        --
-        -- isReversalMove was false, which is why it appeared in no list at all.
         ["Air Death Hurricane"]         = {type="motion", motion="QCB", allowed_buttons={"LK","MK","HK","EXK"}, display_name="Death Hurricane", verified=true, source_note="Mizuumi: 214K"},
         ["Death Voltage"]               = {type="motion", motion="HCB", allowed_buttons={"EXK"}, verified=true, source_note="Mizuumi: 6324KK"},
         ["Skull Punish"]                = {type="motion", motion="HCB", allowed_buttons={"MP","HP","EXP"}, verified=true, source_note="Mizuumi: 6324 MP or HP"},
@@ -904,15 +963,16 @@ function seq_special_list(cid)
 		-- Q-Bee's R.M. only exists as a guard cancel - so the flag has to be
 		-- honoured HERE rather than by dropping it from the game data.
 		if offerable(move.command)
-		   and (move.isReversalMove == true or move.isActionStepOnly == true)
+		   and move.isReversalMove == true
 		   and move.isPursuit ~= true
 		   and move.command.action_editor_hidden ~= true then
 			local dup = false
 			for _, taken in ipairs(out) do
-				-- One row per NAME, because Anakaris has two moves called
-				-- "Pharoah Magic" (0x10 and 0x1E) and the registry keys on the
-				-- name. Duplicate names have caused a lookup bug in this file
-				-- before - see the "Pit of Blame" note in get_moves_Anakaris.
+				-- One row per NAME, because the registry keys on the name: two
+				-- moves of one name would be the same command twice. Duplicate
+				-- names have caused a lookup bug in this file twice - see "Pit of
+				-- Blame" and 1E in get_moves_Anakaris - and no list has a pair now
+				-- (analysis/test_char_specific_ids.lua).
 				--
 				-- And one row per COMMAND, which is what collapses the air and
 				-- ground forms of one move into the single choice they are.
@@ -948,20 +1008,14 @@ function seq_special_list(cid)
 	return out
 end
 
--- SAFE TO INPUT, NOT SAFE TO POKE.
+-- WHICH "Air ..." ROWS STAY OUT OF CHARACTER SPECIFIC.
 --
--- Character Specific Reversal writes the move value straight into 0xFF8906.
--- That is fine for a move whose value is the one you want, and wrong for a
--- move the game data only names in its AIR form: poking the air value while
--- the dummy stands there is the "unknown action mid-flight" case the poke
--- guard warns about, which is why every other "Air ..." entry has
--- isReversalMove = false.
---
--- Zabel's Death Hurricane is that case and was therefore in no list at all.
--- Action Steps does not poke - it enters the command as real input, and the
--- game picks the version from the dummy's own state - so the move is safe
--- there and nowhere else. isActionStepOnly says exactly that: offered to the
--- editor, kept out of Character Specific.
+-- Character Specific Reversal writes the move value straight into 0xFF8906. A
+-- move with a value of its own for the air (Air Soul Fist, Air Chaos Flare, Air
+-- K.D., Air Soul Flash, Air Dio Sega) would start in its air form under a dummy
+-- that stands, so those have isReversalMove = false. Zabel's Death Hurricane is
+-- not one of them, whatever its name says: one value does both, and the move
+-- itself looks at $38 - see get_moves_Zabel.
 --
 -- THE PURSUIT LIST.
 --
@@ -1021,11 +1075,6 @@ function seq_special_command(name)
 	end
 	return nil
 end
-local function get_player_moves(base_addr)
-    local char_name = get_character(base_addr)
-    return moves_lookup[char_name]
-end
-
 local function get_reversal_moves(all_moves)
     local reversals = {}
 
@@ -1037,11 +1086,16 @@ local function get_reversal_moves(all_moves)
 
     return reversals
 end
+-- What the P2 Reversal List says. A row carries a list_name when its name is not
+-- what the move is called and has to stay, because Action Steps save it.
+--
+-- NOT display_name: that one is Tick Data's. Demitri's Dash DP has it, and his
+-- list would offer "Demon Cradle" twice.
 local function get_reversal_moves_names( reversal_moves )
     local names = {}
 
     for k, v in pairs(reversal_moves) do
-        table.insert(names, v["name"])
+        table.insert(names, v["list_name"] or v["name"])
     end
     return names
 end
@@ -1167,29 +1221,35 @@ local function get_bishamon_ubk_ranges_by_char(base_addr)
     return bishamon_unblockable_distance_data[char_name]
 end
 
+-- ONE SET OF LISTS PER CHARACTER, MADE ONCE.
+--
+-- The move tables above do not change after this file has loaded, and nothing
+-- that takes these lists writes to them. They were made again on every call -
+-- four times a frame, both players each time.
+--
+-- A CHARACTER WITH NO TABLE HAS NO MOVES TO OFFER. Oboro's line in
+-- moves_lookup is commented out, and pairs(nil) stopped the script on every
+-- frame he was in, on either side. His lists are empty instead, so everything
+-- that asks for a move by name or by id finds none; the menu's Reversal List
+-- needs one row to draw, and says so.
+local NO_LISTED_MOVES = "(none listed)"
+local lists_by_character = {}
+local function get_player_lists(base_addr)
+    local char_name = get_character(base_addr) or "?"
+    local lists = lists_by_character[char_name]
+    if lists == nil then
+        local all = moves_lookup[char_name] or {}
+        local reversals = get_reversal_moves(all)
+        local names = get_reversal_moves_names(reversals)
+        if #names == 0 then names[1] = NO_LISTED_MOVES end
+        lists = { all = all, reversals = reversals, reversal_names = names }
+        lists_by_character[char_name] = lists
+    end
+    return lists
+end
+
 local function get_moves_obj()
-    local p1_all_moves = get_player_moves(0xFF8400)
-    local p2_all_moves = get_player_moves(0xFF8800)
-
-    local p1_reversal_moves = get_reversal_moves(p1_all_moves)
-    local p2_reversal_moves = get_reversal_moves(p2_all_moves)
-
-    local p1_reversal_moves_names = get_reversal_moves_names(p1_reversal_moves)
-    local p2_reversal_moves_names = get_reversal_moves_names(p2_reversal_moves)
-
-    return {
-        P1 = {
-            all             = p1_all_moves,
-            reversals       = p1_reversal_moves,
-            reversal_names  = p1_reversal_moves_names,
-        },
-        P2 = {
-            all             = p2_all_moves,
-            reversals       = p2_reversal_moves,
-            reversal_names  = p2_reversal_moves_names,
-
-        },
-    }
+    return { P1 = get_player_lists(0xFF8400), P2 = get_player_lists(0xFF8800) }
 end
 charMovesModule = {
     ["get_player_movelists"] = function()

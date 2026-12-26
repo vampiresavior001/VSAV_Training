@@ -289,15 +289,6 @@ do
 	local lp_row = msrc:find("indent(1, specified_loop_item),", 1, true)
 	eq("Random Delay のすぐ下", rd_row ~= nil and lp_row ~= nil and lp_row > rd_row
 	   and msrc:sub(rd_row, lp_row):find("\n", 1, true) == #("indent(2, button_random_delay_item),") + 1, true)
-	-- The help text: no line wider than the screen allows (79, as elsewhere).
-	local hs = it and msrc:find('"', it + #('checkbox_menu_item("Loop", training_settings, "specified_loop", false,'), true)
-	local he = hs and msrc:find('")', hs + 1, true)
-	local help = hs and he and msrc:sub(hs + 1, he - 1) or ""
-	local widest = 0
-	for line in (help:gsub("\\n", "\n") .. "\n"):gmatch("(.-)\n") do
-		if #line > widest then widest = #line end
-	end
-	eq("説明の行は 79 文字以内", widest > 0 and widest <= 79, true)
 
 	local cfg = dofile("config.lua").default_training_settings
 	eq("既定は OFF", cfg.specified_loop, false)

@@ -478,7 +478,11 @@ if input ~= nil and input.registerhotkey ~= nil then
       f,
       (last_hotkey_frame ~= nil) and tostring(f - last_hotkey_frame) or "first",
       tostring(hotkey_pending), (steps ~= nil) and tostring(#steps) or "nil")
-    if last_hotkey_frame ~= nil and (f - last_hotkey_frame) <= 1 then
+    -- Loading a state sets the count back to the one it was saved with, so the
+    -- last firing can be ahead of this one. That is a new press, not the same
+    -- hold: read as one, the first hold after every restore did nothing.
+    if last_hotkey_frame ~= nil and f >= last_hotkey_frame
+       and (f - last_hotkey_frame) <= 1 then
       -- Still the same hold. Keep the clock moving so the run of frames is
       -- seen as one, and do nothing else.
       last_hotkey_frame = f

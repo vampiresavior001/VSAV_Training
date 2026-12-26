@@ -23,6 +23,13 @@ This replaced a search of the source text for a use above its `local` line
 (2026-12-22), which could not tell two functions' locals apart - 90-odd reports,
 nearly all false - and which looked in a folder the project had moved out of.
 
+AND A WRITE ABOVE THE NAME'S OWN `local`. A reset near the top of a file that
+clears a latch declared further down clears a global of that name, and the latch
+stays as it was: gate_busy_seen, then air_seen (actionSequenceRunner.lua, a run
+cancelled in the air leaked into the next one), mv and last06 (chainTrainer.lua).
+The same listing answers it: a file that writes a global with the name of one of
+its own file-level locals is reported.
+
 WHAT IT DOES NOT SEE: a global set in one file and read in another before that
 file has run, a field missing from a table, and a name set only on _G by a
 string. Quiet means "no such name", not "correct".
@@ -68,21 +75,38 @@ KNOWN = {
     "framemeter.lua": {"i", "rawState", "s"},
 }
 
+# Writes above the name's own `local`, known to change nothing: set once while
+# the file loads, and either only the local is read or both hold the same table.
+KNOWN_ABOVE = {
+    "menu.lua": {"is_main_menu_selected"},
+    "vsavscriptv2.lua": {"emu", "recordpath"},
+}
+
 LINE = re.compile(r"\[(\d+)\]\s+(GET|SET)GLOBAL\s.*;\s(\w+)\s*$")
+LOCAL = re.compile(r"^\t\d+\t(\w+)\t\d+\t\d+$")
 
 
 def listing(luac, path):
-    """[(line, 'GET' or 'SET', name)] of one file, or None if it will not
-    compile."""
-    r = subprocess.run([luac, "-l", "-p", path], capture_output=True)
+    """([(line, 'GET' or 'SET', name)], {file-level locals}) of one file, or
+    None if it will not compile."""
+    r = subprocess.run([luac, "-l", "-l", "-p", path], capture_output=True)
     if r.returncode != 0:
         return None
-    out = []
+    out, own, section = [], set(), 0
     for text in r.stdout.decode("latin-1").splitlines():
         m = LINE.search(text)
         if m:
             out.append((int(m.group(1)), m.group(2), m.group(3)))
-    return out
+        # The file itself is listed first, before any function in it.
+        if text.startswith("locals ("):
+            section += 1
+        elif text.startswith("upvalues ("):
+            section += 1
+        elif section == 1:
+            m = LOCAL.match(text)
+            if m:
+                own.add(m.group(1))
+    return out, own
 
 
 def check(only=None):
@@ -98,11 +122,23 @@ def check(only=None):
         if got is None:
             problems.append("%s: コンパイルできない" % name)
             continue
+        got, own = got
+        above = {}
         for line, kind, word in got:
             if kind == "SET":
                 written.add(word)
+                if word in own:
+                    above.setdefault(word, set()).add(line)
             else:
                 reads.setdefault((name, word), set()).add(line)
+        known = KNOWN_ABOVE.get(name, set())
+        for word in sorted(set(above) - known):
+            if not only or name in only:
+                problems.append("%s:%s: '%s' は下の行で local になる - ここはグローバルに書いている"
+                                % (name, ",".join(map(str, sorted(above[word]))), word))
+        for word in sorted(known - set(above)):
+            problems.append("KNOWN_ABOVE の %s '%s' はもう当たらない - 外すこと"
+                            % (name, word))
     skip = PROVIDED | OTHER_EMULATORS | written
     for (name, word), lines in sorted(reads.items()):
         if only and name not in only:

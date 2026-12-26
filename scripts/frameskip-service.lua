@@ -71,7 +71,9 @@ local frameskipServiceModule = {
       memory.registerexec(frameskip_next_frame_read_addr, function()
         local frameskip_index = memory.getregister(register_d1)
         local global_settings_addr = memory.getregister(global_settings_register_a5)
-        local calculated_frameskip_index = bitwise_and(memory.readbyte(global_settings_base_addr + logical_frame_counter_offset), mod_32_bitmask)
+        -- The low five bits. Taken as a remainder: bitwise_and above writes both
+        -- numbers out as tables of 32 bits first, and this runs every Tick.
+        local calculated_frameskip_index = memory.readbyte(global_settings_base_addr + logical_frame_counter_offset) % (mod_32_bitmask + 1)
         local frameskip_value = memory.readbyte(global_settings_addr + frameskip_flag_offset)
         local last_frame_skipped_value = memory.readbyte(global_settings_addr + last_frame_skipped_offset)
         local animation_frame_counter = memory.readbyte(global_settings_base_addr + animation_frame_counter_offset)

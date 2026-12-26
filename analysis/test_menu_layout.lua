@@ -1,27 +1,28 @@
--- DOES EVERY TAB ACTUALLY FIT ON THE SCREEN?
+-- DOES EVERY ROW AND EVERY HELP TEXT FIT WHERE THE MENU DRAWS IT?
 --
--- The menu panel draws in two fixed columns with no scrolling, and nothing
--- checked that a tab stayed inside them. The Display tab had grown to 25 rows
--- against a capacity of 22, so its last three were drawn straight over the
--- description text at the bottom of the panel - which is what "the Display tab
--- has got messy" turned out to mean (user, 2026-09-13). Adding one more row
--- would have done it again silently.
+-- The menu is one column of rows that scrolls, with the selected row's help
+-- beside it (menu_layout in menu.lua, 2026-12-24), so how MANY rows a tab has is
+-- no limit any more. What is left to run out of is width, and nothing on screen
+-- stops either one: a row is drawn as one string and runs on into the scroll bar
+-- and the help, a help text that needs too many lines runs over the legend.
 --
--- The tab bar has the same problem from the other side: each name advances the
--- cursor by (#name + 5) * 4 px and nothing stops the last one running past the
--- right edge of the panel.
+-- Until then the panel drew two fixed columns of eleven, and this file counted
+-- rows. The Display tab had grown to 25 against 22 and drew its last three over
+-- the help (user, 2026-09-13); the Trainer tab went one over with Tick Data on
+-- (user screenshot, 2026-11-21); the Tick Data row had twelve lines of help
+-- against room for four. Each of them was silent.
 --
--- WHAT IS COUNTED, AND WHY NOT SIMPLY EVERY ROW. The Dummy tab holds 26
--- entries but only ever draws a handful: it is a state machine, and most of
--- its rows are gated on a guard action or a character being selected, several
--- of them mutually exclusive. Asserting on its raw total would be asserting
--- something that never happens. Two counts that DO mean something are checked
--- instead - the rows no condition can hide, and the rows a fresh install
--- actually draws. Display's 25 were all unconditional, so the first of those
--- is the one that would have caught it.
+-- What a row draws is not modelled here, it is TAKEN: the row is asked to draw
+-- itself with gui.text swapped for a capture, selected (which adds "< " and
+-- " >") and in every value it can hold. That way a row type nobody thought
+-- about is measured the same as a checkbox. Rows a condition hides are measured
+-- like the rest - each of them is on screen for somebody.
 --
--- The panel numbers are read back out of menu.lua rather than copied here, so
--- moving the panel moves this test with it.
+--   [1] the numbers of menu_layout agree with each other, and the step editor
+--       draws the same frame
+--   [2] every row, in every value, in 51 characters
+--   [3] every help text in 36 characters by 20 lines, and what the wrapping does
+--   [4] the tab bar, and the order of the tabs
 --
 -- Run from scripts/ - the reads below are relative.
 --   cd scripts && lua5.1 ../analysis/test_menu_layout.lua
@@ -35,25 +36,23 @@ package.preload["./scripts/actionSequenceEditor"] = function()
 end
 package.preload["./scripts/actionSequenceRunner"] = function()
 	return dofile("actionSequenceRunner.lua")
-	end
+end
 package.preload["./scripts/position"] = function()
 	return dofile("position.lua")
 end
 
-
 training_settings = {}
 globals = {}
-memory = { readbyte = function() return 0 end }
+local cid = 0
+memory = { readbyte = function(a) return (a == 0xFF8B82 or a == 0xFF8782) and cid or 0 end }
 gui = { text = function() end, box = function() end }
 dofile("menu.lua")
 
--- A fresh install, so "what a new user sees" is a real count and not whatever
--- an empty table happens to make every gate say. Copied INTO the table rather
--- than replacing it: menu.lua captured this exact table while it loaded.
-local shipped = dofile("config.lua").default_training_settings
-for k, v in pairs(shipped) do training_settings[k] = v end
+-- A fresh install, so what the rows hold is what a new user sees and not
+-- whatever an empty table happens to make every gate say. Copied INTO the table
+-- rather than replacing it: menu.lua captured this exact table while it loaded.
+for k, v in pairs(dofile("config.lua").default_training_settings) do training_settings[k] = v end
 globals.getCharacter = function() return "Demitri" end
-
 menuModule.guiRegister()
 
 local fails = 0
@@ -65,272 +64,217 @@ local function want(what, got, w)
 		print("  ok " .. what)
 	end
 end
+local L = menu_layout
+local CHAR = 4
 
-local src = io.open("menu.lua"):read("*a")
-local function num(_pat, _what)
-	local v = tonumber(src:match(_pat))
-	want("menu.lua から " .. _what .. " が読めた", v ~= nil, true)
-	return v
-end
-
-local box_left   = num("_menu_box_left = (%d+)",   "パネル左")
-local box_right  = num("_menu_box_right = (%d+)",  "パネル右")
-local box_top    = num("_menu_box_top = (%d+)",    "パネル上")
-local box_bottom = num("_menu_box_bottom = (%d+)", "パネル下")
-local menu_y     = box_top + num("local _menu_y = _menu_box_top %+ (%d+)", "1 行目の y")
-local interval   = num("local _menu_y_interval = (%d+)", "行間")
-local col_break  = num("if _draw_index > (%d+) then _menu_x_interval", "列の折り返し")
-local col2_lift  = num("%(_menu_y %- (%d+)%) %+ _menu_y_interval", "2 列目の持ち上げ")
-local desc_up    = num("_menu_box_bottom %- (%d+), description", "説明文の位置")
-local bar_x      = box_left + num("local _bar_x = _menu_box_left %+ (%d+)", "タブバーの左")
-local char_w     = num("%(#menu%[i%].name %+ 5%) %* (%d+)", "1 文字の幅")
-local name_pad   = num("%(#menu%[i%].name %+ (%d+)%) %* 4", "タブ 1 つの余白")
-
--- The y a row lands on, for the index it is drawn at: one column until
--- col_break, then a second one lifted by col2_lift.
-local function row_y(_idx)
-	if _idx > col_break then return (menu_y - col2_lift) + interval * _idx end
-	return menu_y + interval * _idx
-end
-
--- A row has to finish above the description block. Its height is not written
--- down anywhere, so the row interval stands in for it - a row cannot be taller
--- than the spacing between rows without overlapping the row under it as well.
-local desc_y = box_bottom - desc_up
-local capacity = 0
-while row_y(capacity) + interval <= desc_y do capacity = capacity + 1 end
-print(("  -- 1 タブの上限は %d 行 (説明文が y=%d から)"):format(capacity, desc_y))
-want("上限が 2 列ぶんある", capacity > col_break + 1, true)
-
-for _, tab in ipairs(menu) do
-	local always, shown = 0, 0
-	for _, e in ipairs(tab.entries) do
-		if e.is_disabled == nil then
-			always = always + 1
-			shown = shown + 1
-		elseif not e.is_disabled() then
-			shown = shown + 1
-		end
-	end
-	print(("  -- %-10s 全 %2d   隠れない %2d   新規インストールで %2d")
-		:format(tab.name, #tab.entries, always, shown))
-	want(("%s: 隠れない行が %d で収まる"):format(tab.name, always), always <= capacity, true)
-	want(("%s: 新規インストールの %d 行が収まる"):format(tab.name, shown), shown <= capacity, true)
-end
-
--- TRAINER WITH TICK DATA AND ACTION TIMELINE ON (user screenshot, 2026-11-21).
--- A fresh install has Tick Data off, so its indented rows were never counted;
--- with it and Action Timeline on, Timeline Cut made the tab one row too many
--- and Reset This Tab was drawn over the help text.
+print("[1] 枠の数字")
+local legend_y = L.bottom - 8
+want("最後の行が凡例より上で終わる", L.y + L.row_height * L.rows <= legend_y, true)
+want("説明の最後の行も凡例より上で終わる", L.y + L.help_height * L.help_lines <= legend_y, true)
+want("行の右端はスクロールバーより左", L.x + L.cols * CHAR <= L.bar_x, true)
+want("スクロールバーは説明より左", L.bar_x + L.bar_width < L.help_x, true)
+want("説明の右端は枠の中", L.help_x + L.help_cols * CHAR < L.right, true)
+want("枠は画面 (384x224) の中", L.left >= 0 and L.right <= 383 and L.top >= 0 and L.bottom <= 223, true)
 do
-	local trainer = nil
-	for _, tab in ipairs(menu) do if tab.name == "Trainer" then trainer = tab end end
-	local keep = {}
-	local set = { mo_enable_frame_data = true, display_meaty_timing = true, display_action_timeline = true }
-	for k, v in pairs(set) do keep[k] = training_settings[k] ; training_settings[k] = v end
-	local shown = 0
-	for _, e in ipairs(trainer.entries) do
-		if e.is_disabled == nil or not e.is_disabled() then shown = shown + 1 end
-	end
-	print(("  -- Trainer (Tick Data・Action Timeline ON) %d 行"):format(shown))
-	want("Trainer: Tick Data と Action Timeline を ON にしても収まる", shown <= capacity, true)
-	for k, _ in pairs(set) do training_settings[k] = keep[k] end
+	-- The step editor replaces this panel in place. A frame of another size
+	-- would jump on the way in and out.
+	local src = io.open("actionSequenceEditor.lua"):read("*a")
+	local l, t, r, b = src:match("gui%.box%((%d+), (%d+), (%d+), (%d+), panel_fill_color, panel_outline_color%)")
+	want("Action Steps の編集画面も同じ枠",
+		table.concat({ tostring(l), tostring(t), tostring(r), tostring(b) }, ","),
+		table.concat({ L.left, L.top, L.right, L.bottom }, ","))
 end
 
--- AND THE ROWS THEMSELVES, WHICH RUN OUT OF ROOM SIDEWAYS.
---
--- Height was only half of it: a row is drawn as one string and nothing stops
--- it reaching past the panel, or past the start of the second column. The
--- second column is only 150px from the first, and a row there has whatever is
--- left before the right edge.
---
--- The string is not modelled here, it is TAKEN: the row is asked to draw
--- itself with gui.text swapped for a capture, selected (which adds "< " and
--- " >") and holding the widest value it can hold. That way a row type nobody
--- thought about is measured the same as a checkbox.
---
--- Where it starts is taken too: the x the row hands gui.text when drawn at 0
--- (a row that shifts itself), plus the indent the draw loop adds through
--- menu_row_x - the same function, so a child row is measured where it is drawn.
-local col_x2 = num("then _menu_x_interval = (%d+) else", "2 列目までの距離")
-local col_x1 = box_left + num("local _menu_x = _menu_box_left %+ (%d+)", "1 列目の x")
-
-local real_text = gui.text
-local function widest(_e)
-	local keep = nil
-	if _e.property_name ~= nil then
-		keep = training_settings[_e.property_name]
-		if _e.list ~= nil then
-			local best, bi = -1, 1
-			for i, v in ipairs(_e.list) do
-				if #tostring(v) > best then best, bi = #tostring(v), i end
-			end
-			training_settings[_e.property_name] = bi
-		elseif _e.max ~= nil then
-			training_settings[_e.property_name] = _e.max
-		else
-			-- "yes" is one character wider than "no".
-			training_settings[_e.property_name] = true
-		end
-	end
-	local got, got_x = nil, 0
-	gui.text = function(_x, _y, _t) if got == nil then got, got_x = tostring(_t), _x end end
-	local ok = pcall(function() _e:draw(0, 0, true) end)
-	gui.text = real_text
-	if _e.property_name ~= nil then training_settings[_e.property_name] = keep end
-	if not ok or got == nil then return nil end
-	return got_x + #got * char_w
+-- ---------------------------------------------------------------------------
+print("[2] 行の幅")
+-- Every string a row hands gui.text, and the x it hands it at.
+local function drawn(e, selected)
+	local real, out = gui.text, {}
+	gui.text = function(x, y, t) out[#out + 1] = { x = x, t = tostring(t) } end
+	local ok, err = pcall(function() e:draw(menu_row_x(e, L.x), 0, selected) end)
+	gui.text = real
+	if not ok then error(e.name .. ": " .. tostring(err), 0) end
+	return out
 end
-
-local measured = 0
-local function check_widths(tab, label)
-	-- Only the rows that are actually drawn, in the order they are drawn, so
-	-- the index is the one the draw loop would use.
-	local shown = {}
-	for _, e in ipairs(tab.entries) do
-		if e.is_disabled == nil or not e.is_disabled() then shown[#shown + 1] = e end
+-- The values a row can hold: a list's every entry, both ends of a number.
+local function values(e)
+	if e.property_name == nil then return { false } end
+	if e.list ~= nil then
+		local v = {}
+		for i = 1, #e.list do v[i] = i end
+		return v
 	end
-	local wide = {}
-	for idx = 0, #shown - 1 do
-		local e = shown[idx + 1]
-		local w = widest(e)
-		if w ~= nil then
-			measured = measured + 1
-			local x = menu_row_x(e, (idx > col_break) and (col_x1 + col_x2) or col_x1)
-			if x + w > box_right then
-				wide[#wide + 1] = e.name .. " (右端 " .. (x + w) .. ")"
-			end
-			-- A first-column row shares its line with the second-column row
-			-- eleven places later, and only then can the two collide.
-			if idx <= col_break and #shown > idx + col_break + 1
-			   and x + w > col_x1 + col_x2 then
-				wide[#wide + 1] = e.name .. " (2 列目に重なる " .. (x + w) .. ")"
+	if e.max ~= nil then return { e.min, 0, e.max } end
+	return { true, false }
+end
+local measured, widest = 0, 0
+local function check(tab, e, label)
+	local keep = e.property_name and training_settings[e.property_name]
+	local bad = nil
+	for _, v in ipairs(values(e)) do
+		if e.property_name ~= nil then training_settings[e.property_name] = v end
+		for _, selected in ipairs({ true, false }) do
+			local got = drawn(e, selected)
+			if #got == 0 then bad = "何も描かない" end
+			for _, d in ipairs(got) do
+				measured = measured + 1
+				local cols = (d.x - L.x) / CHAR + #d.t
+				if cols > widest then widest = cols end
+				if cols > L.cols then bad = d.t .. " (" .. cols .. " 文字)" end
 			end
 		end
 	end
-	want(label .. ": 行が横にはみ出さない", #wide, 0)
-	for _, m in ipairs(wide) do print("       " .. m) end
+	if e.property_name ~= nil then training_settings[e.property_name] = keep end
+	if bad ~= nil then want(tab .. " > " .. (label or e.name) .. " が " .. L.cols .. " 文字に収まる", bad, nil) end
+	return bad == nil
 end
-for _, tab in ipairs(menu) do check_widths(tab, tab.name) end
-
--- THE DUMMY TAB UNDER EVERY GUARD ACTION, NOT ONLY THE SHIPPED ONE.
---
--- A fresh install draws six of its rows. Everything Guard Action Type opens
--- is indented under it (2026-10-04), which costs each of those rows 8px, and
--- none of them is drawn at the default - so each value is drawn here once.
-do
-	local dummy = nil
-	for _, tab in ipairs(menu) do if tab.name == "Dummy" then dummy = tab end end
-	local gat = nil
-	for _, e in ipairs(dummy.entries) do
-		if e.property_name == "guard_action" then gat = e end
-	end
-	want("Dummy に Guard Action Type がある", gat ~= nil, true)
-	local keep_ga, keep_g = training_settings.guard_action, training_settings.guard
-	for ga = 1, #gat.list do
-		training_settings.guard_action = ga
-		training_settings.guard = 4 -- All Guard: Random Guard % is drawn too
-		check_widths(dummy, "Dummy (" .. tostring(gat.list[ga]) .. ")")
-	end
-	training_settings.guard_action, training_settings.guard = keep_ga, keep_g
-
-	-- Gallon's Beast Cannon turns (2026-11-08): the most rows they open - ES,
-	-- all four turns set - with All Guard's Random Guard % drawn as well.
-	local keep_rb = memory.readbyte
-	memory.readbyte = function(a) if a == 0xFF8B82 then return 0x02 end return keep_rb(a) end
-	local keep = {}
-	local set = { guard_action = 2, guard = 4, gc_button = 4,
-		bc_turn1 = 9, bc_turn2 = 9, bc_turn3 = 9, bc_turn4 = 9 }
-	for k, v in pairs(set) do keep[k] = training_settings[k] ; training_settings[k] = v end
-	local shown = 0
-	for _, e in ipairs(dummy.entries) do
-		if e.is_disabled == nil or not e.is_disabled() then shown = shown + 1 end
-	end
-	print(("  -- Dummy (Gallon, ES, Turn 4 まで) %d 行"):format(shown))
-	want("Gallon の Beast Cannon Turn を全部出しても収まる", shown <= capacity, true)
-	-- These rows are only there with Guard Cancel, so Guard Action Type is
-	-- measured holding that value, not its widest one.
-	local keep_list = gat.list
-	local gc_only = {}
-	for i = 1, #keep_list do gc_only[i] = (i == 2) and keep_list[i] or "" end
-	gat.list = gc_only
-	check_widths(dummy, "Dummy (Gallon, ES, Turn 4 まで)")
-	gat.list = keep_list
-	for k, _ in pairs(set) do training_settings[k] = keep[k] end
-	memory.readbyte = keep_rb
-end
-print(("  -- 幅を測れた行 %d 件"):format(measured))
-want("ほとんどの行を測れた", measured >= 60, true)
-
--- THE DESCRIPTION BLOCK, WHICH IS WHERE MOST OF IT WENT OFF THE SCREEN.
---
--- The selected row's help is drawn at a fixed offset above the bottom edge and
--- the legend sits below it. Nothing clipped either one, so a row documented in
--- more lines than fit simply drew past the panel and over the input bar, and
--- past the right edge if a line was too long. The Tick Data row had twelve
--- lines against room for four, and lines of 82 characters against room for 81
--- (user screenshot, 2026-09-13). None of it was readable and nothing said so.
-local desc_top = box_bottom - num("_menu_box_bottom %- (%d+), description", "説明文の位置")
-local legend_y = box_bottom - num("_menu_box_bottom %- (%d+), menu%[main_menu", "凡例の位置")
--- gui.text steps 8px per newline, which is the glyph height rather than the
--- 10px the rows are spaced at.
-local LINE = 8
-local desc_lines = 0
-while desc_top + LINE * desc_lines + LINE <= legend_y do desc_lines = desc_lines + 1 end
-local desc_cols = math.floor((box_right - col_x1) / char_w)
-print(("  -- 説明文は %d 行 x %d 文字 (y=%d..%d, 凡例 y=%d)")
-	:format(desc_lines, desc_cols, desc_top, legend_y - LINE, legend_y))
-want("説明文に 4 行以上の余地がある", desc_lines >= 4, true)
-
--- AND IT HAS TO START BELOW THE ROWS.
---
--- Both the description and the legend are measured from the panel's bottom
--- edge, so moving that edge moves them - and shortening the panel walks the
--- description up into the last row of the first column while the line budget
--- above still reads as six. Nothing on screen would say so: the two texts
--- would simply be drawn over each other.
-local last_row_y = menu_y + interval * col_break
-want(("説明文が最終行 (y=%d) より下から始まる"):format(last_row_y),
-	desc_top >= last_row_y + LINE, true)
-
-local checked = 0
+local rows = 0
 for _, tab in ipairs(menu) do
-	local bad = {}
+	local fine = true
+	for _, e in ipairs(tab.entries) do
+		rows = rows + 1
+		if not check(tab.name, e) then fine = false end
+	end
+	want(tab.name .. ": " .. #tab.entries .. " 行、どの値でも収まる", fine, true)
+end
+print(("  -- 行 %d、描いた文字列 %d、最長 %d 文字"):format(rows, measured, widest))
+want("ほとんどの行を測れた", rows >= 130 and measured >= 800, true)
+
+-- WHAT A STORE, A CLOCK OR A MOVE LIST FILLS IN. The longest name a dummy has is
+-- Sasquatch's; two digits is more than anyone has saved.
+do
+	cid = 0x0A
+	local function steps(n)
+		local s = {}
+		for i = 1, n do s[i] = { action = "neutral", wait = 0 } end
+		return s
+	end
+	local items = {}
+	for i = 1, 12 do items[i] = { name = "p" .. i, use = true, steps = steps(1) } end
+	local keep_s, keep_p = training_settings.action_sequences, training_settings.action_patterns
+	training_settings.action_sequences = { reversal = { ["10"] = { steps = steps(16) } } }
+	training_settings.action_patterns = { reversal = { ["10"] = { items = items } } }
+	local seen = {}
+	for _, tab in ipairs(menu) do
+		for _, e in ipairs(tab.entries) do
+			if e.name == "Reversal Action Steps" or e.name == "Reversal Action Patterns" then
+				local t = drawn(e, true)[1].t
+				seen[e.name] = t
+				check(tab.name, e, t)
+			end
+		end
+	end
+	want("Reversal Action Steps の行", seen["Reversal Action Steps"], "< Reversal Action Steps : Sasquatch : 16 steps  >")
+	want("Reversal Action Patterns の行", seen["Reversal Action Patterns"], "< Reversal Action Patterns : Sasquatch : 12/12  >")
+	training_settings.action_sequences, training_settings.action_patterns = keep_s, keep_p
+	cid = 0
+end
+do
+	-- os.date() is locale dependent. The C locale's is the longest known.
+	local long = "Enable Slot 1  Tue Aug 26 21:05 2026"
+	for _, tab in ipairs(menu) do
+		for _, e in ipairs(tab.entries) do
+			if e.name == "Enable Slot 1" then
+				e.name = long
+				want("日時の付いたスロットの行も収まる", check(tab.name, e), true)
+				e.name = "Enable Slot 1"
+			end
+		end
+	end
+end
+do
+	-- Every character's own move list, as the row lists it.
+	local list = nil
+	for _, tab in ipairs(menu) do
+		for _, e in ipairs(tab.entries) do if e.name == "P2 Reversal List" then list = e end end
+	end
+	local moves = dofile("charMoves.lua")
+	local n = 0
+	for _, c in ipairs({ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0xA, 0xB, 0xC, 0xD, 0xE, 0xF, 0x12, 0x18 }) do
+		cid = c
+		local names = moves.get_player_movelists().P2.reversal_names
+		local keep = list.list
+		list.list = names
+		n = n + #names
+		check("Dummy", list, "P2 Reversal List (キャラ " .. c .. ")")
+		list.list = keep
+	end
+	cid = 0
+	want("全キャラの技名を測れた", n > 150, true)
+end
+
+-- ---------------------------------------------------------------------------
+print("[3] 説明文")
+local function lines_of(text)
+	local out = {}
+	for l in (text .. "\n"):gmatch("(.-)\n") do out[#out + 1] = l end
+	return out
+end
+local checked, most, most_of = 0, 0, ""
+for _, tab in ipairs(menu) do
+	local fine = true
 	for _, e in ipairs(tab.entries) do
 		if e.description ~= nil then
-			local okd, d = pcall(function() return e:description() end)
-			if okd and type(d) == "string" then
-				checked = checked + 1
-				local n, w = 0, 0
-				for line in (d .. string.char(10)):gmatch("([^" .. string.char(10) .. "]*)" .. string.char(10)) do
-					n = n + 1
-					if #line > w then w = #line end
-				end
-				if n > desc_lines or w > desc_cols then
-					bad[#bad + 1] = ("%s (%d 行 / %d 文字)"):format(e.name, n, w)
+			local keep = e.property_name and training_settings[e.property_name]
+			local seen = {}
+			for _, v in ipairs(values(e)) do
+				if e.property_name ~= nil then training_settings[e.property_name] = v end
+				local d = e:description()
+				if not seen[d] then
+					seen[d] = true
+					checked = checked + 1
+					local out = lines_of(menu_help_text(d))
+					local cols = 0
+					for _, l in ipairs(out) do if #l > cols then cols = #l end end
+					if #out > most then most, most_of = #out, e.name end
+					if #out > L.help_lines or cols > L.help_cols then
+						fine = false
+						want(tab.name .. " > " .. e.name .. " の説明が収まる", #out .. " 行 / " .. cols .. " 文字", nil)
+					end
+					-- Wrapping moves the breaks and nothing else.
+					local a, b = {}, {}
+					for w in d:gmatch("%S+") do a[#a + 1] = w end
+					for w in menu_help_text(d):gmatch("%S+") do b[#b + 1] = w end
+					if table.concat(a, " ") ~= table.concat(b, " ") then
+						fine = false
+						want(e.name .. " の説明の語が変わらない", false, true)
+					end
 				end
 			end
+			if e.property_name ~= nil then training_settings[e.property_name] = keep end
 		end
 	end
-	want(tab.name .. ": 説明文が枠に収まる", #bad, 0)
-	for _, m in ipairs(bad) do print("       " .. m) end
+	want(tab.name .. ": 説明が " .. L.help_cols .. " 文字 x " .. L.help_lines .. " 行に収まる", fine, true)
 end
-print(("  -- 説明文を測れた行 %d 件"):format(checked))
-want("説明文をひととおり測れた", checked >= 60, true)
+print(("  -- 説明 %d 件、最長 %d 行 (%s)"):format(checked, most, most_of))
+want("説明をひととおり測れた", checked >= 150, true)
 
+want("文の途中の改行はつなぐ", menu_help_text("one two\nthree."), "one two three.")
+want("文の終わりの改行は残す", menu_help_text("One.\nTwo:\nthree!\nfour?\nfive"), "One.\nTwo:\nthree!\nfour?\nfive")
+want("空行は残す", menu_help_text("One.\n\nTwo."), "One.\n\nTwo.")
+want("幅で折る", menu_help_text(("word "):rep(12)), ("word "):rep(7):sub(1, -2) .. "\n" .. ("word "):rep(5):sub(1, -2))
+want("画面の印は次の語から離さない",
+	menu_help_text("aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaa * your hit."),
+	"aaaaaaaaa aaaaaaaaa aaaaaaaaa aaaaa\n* your hit.")
+want("最後の印も落とさない", menu_help_text("see the *"), "see the *")
+want("同じ文は同じ結果 (前回のものを返す)", menu_help_text("see the *"), "see the *")
+
+-- ---------------------------------------------------------------------------
+print("[4] タブ")
 -- THE TAB BAR, WHICH RUNS OUT OF ROOM FROM THE OTHER END.
 --
 -- The selected tab is drawn as "< name >" from the slot's own left edge while
 -- an unselected one is indented instead, so the widest thing that ever appears
 -- in a slot is the name plus four characters of decoration.
-local x = bar_x
-local last_end = 0
-for _, tab in ipairs(menu) do
-	last_end = x + (#tab.name + 4) * char_w
-	x = x + (#tab.name + name_pad) * char_w
+do
+	local x, last_end = L.left + 10, 0
+	for _, tab in ipairs(menu) do
+		last_end = x + (#tab.name + 4) * CHAR
+		x = x + (#tab.name + 5) * CHAR
+	end
+	print(("  -- タブバーは x=%d まで (パネル右端 %d)"):format(last_end, L.right))
+	want("タブバーがパネルに収まる", last_end <= L.right, true)
 end
-print(("  -- タブバーは x=%d まで (パネル右端 %d)"):format(last_end, box_right))
-want("タブバーがパネルに収まる", last_end <= box_right, true)
 
 -- THE ORDER OF THE TABS, WHICH IS A RULE AND NOT A HABIT.
 --

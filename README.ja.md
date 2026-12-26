@@ -18,7 +18,7 @@ VSAV_Trainingは、『ヴァンパイア セイヴァー』向けのFightcade 2�
 
 **[ダウンロード（最新版）](https://github.com/vampiresavior001/VSAV_Training/releases/latest)** · [導入](#windowsでの導入) · [最初の練習](#first-ag-drill) · [日本語マニュアル](docs/PLAYER_MANUAL.ja.md) · [Discord](https://discord.gg/5fwSewN33p)
 
-[VSAV_Trainingのfc2ブランチ](https://github.com/NBeing/VSAV_Training/tree/fc2)を基に拡張したフォークです。このREADMEの対象は **v11.7.38** です。
+[VSAV_Trainingのfc2ブランチ](https://github.com/NBeing/VSAV_Training/tree/fc2)を基に拡張したフォークです。このREADMEの対象は **v11.7.41** です。
 
 ## このトレーニングモードでできること
 
@@ -98,6 +98,7 @@ AGの成立やGCの入力受付には乱数が関わるため、一度成功し�
 | **技の性能を数値と帯で見る** | [Tick Data](docs/PLAYER_MANUAL.ja.md#tick-data)で発生・持続・戻り・有利不利を内部フレーム単位で測り、[Frame Meter](docs/PLAYER_MANUAL.ja.md#frame-meter)で両プレイヤーの状態を1 Tickごとのマスで並べる |
 | **コンボがつながっているか確かめる** | `Dummy > Guard`を[After Hit Guard](docs/PLAYER_MANUAL.ja.md#dummy-guard-mode)にすると、ダミーは最初の1発の後からガードする。つながっていない隙間があれば、そこでガードされる |
 | **チェーンや目押しの猶予を確かめる** | [Chain Trainer](docs/PLAYER_MANUAL.ja.md#chain-trainer)で、押したタイミングと受付・猶予を比べる |
+| **自分のリバーサルのずれを見る** | [Reversal Trainer](docs/PLAYER_MANUAL.ja.md#reversal-trainer)で、いちばん早く出るTickから何Tick早いか・遅いかを見る |
 | **同じ場面から繰り返す** | `Volume Up`（FBNeoの入力項目）かメニューで[状態を保存・復元](docs/PLAYER_MANUAL.ja.md#save-state)する。メニューを開くとゲームが止まるので、止めた場面も保存できる |
 
 ![デミトリの強デモンクレイドルの後、前ジャンプからのジャンプ小Pがモリガンのその場起き上がりに重なった画面。Meaty TimingはWake-up Reversal +0t Active 2t](docs/images/meaty_safe_jump.png)
@@ -123,7 +124,7 @@ Action StepsとTick Dataなどの測定はTick単位、記録・再生は表示�
 
 - **練習相手を設定する：** [ダミーのガード・受け身・反撃](docs/PLAYER_MANUAL.ja.md#04-dummy)、[記録とループ再生](docs/PLAYER_MANUAL.ja.md#05-recording)、[Action Steps](docs/PLAYER_MANUAL.ja.md#06-steps)、[Action Patterns](docs/PLAYER_MANUAL.ja.md#07-patterns)、[Auto Mash・Mash Meter](docs/PLAYER_MANUAL.ja.md#grab-mashing)
 - **練習する：** [AG練習](docs/PLAYER_MANUAL.ja.md#08-pb)、[GC練習](docs/PLAYER_MANUAL.ja.md#09-gc)、[目的別の練習レシピ](docs/PLAYER_MANUAL.ja.md#11-drills)、[状態の保存・復元](docs/PLAYER_MANUAL.ja.md#save-state)
-- **調べる：** [Tick Data](docs/PLAYER_MANUAL.ja.md#tick-data)、[Meaty Timing](docs/PLAYER_MANUAL.ja.md#meaty-timing)、[Frame Meter](docs/PLAYER_MANUAL.ja.md#frame-meter)、[空中ガードの分析](docs/PLAYER_MANUAL.ja.md#air-guard-gaps)、[Chain Trainer](docs/PLAYER_MANUAL.ja.md#chain-trainer)、[困ったとき](docs/PLAYER_MANUAL.ja.md#14-troubleshooting)
+- **調べる：** [Tick Data](docs/PLAYER_MANUAL.ja.md#tick-data)、[Meaty Timing](docs/PLAYER_MANUAL.ja.md#meaty-timing)、[Frame Meter](docs/PLAYER_MANUAL.ja.md#frame-meter)、[空中ガードの分析](docs/PLAYER_MANUAL.ja.md#air-guard-gaps)、[Chain Trainer](docs/PLAYER_MANUAL.ja.md#chain-trainer)、[Reversal Trainer](docs/PLAYER_MANUAL.ja.md#reversal-trainer)、[困ったとき](docs/PLAYER_MANUAL.ja.md#14-troubleshooting)
 
 ### 対応範囲
 

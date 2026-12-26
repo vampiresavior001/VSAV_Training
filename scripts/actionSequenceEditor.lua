@@ -2986,10 +2986,10 @@ function M.guiRegister()
 	local items = build(s)
 	clamp(s, items)
 
-	-- Same frame as the menu panel, which this replaces in place - see the
-	-- note on _menu_box_bottom in menu.lua. A different bottom edge here
-	-- would make the frame jump on the way in and out.
-	gui.box(23, 15, 360, 207, panel_fill_color, panel_outline_color)
+	-- Same frame as the menu panel, which this replaces in place - menu_layout
+	-- in menu.lua. A different edge here would make the frame jump on the way
+	-- in and out; test_menu_layout.lua holds the two equal.
+	gui.box(6, 15, 378, 207, panel_fill_color, panel_outline_color)
 
 	gui.text(33, 21, M.title(), text_selected_color, text_default_border_color)
 
@@ -3091,22 +3091,25 @@ end
 -- not using this (design_action_pattern_library.md). What it says is what the
 -- library HOLDS - which of them runs is the Guard Action Type's question, the
 -- same division the row below draws.
+--
+-- "3/12", 3 ticked of 12 saved: "12 saved, 3 ticked" beside the name ran past
+-- the 51 characters a row has (menu_layout in menu.lua). The help spells it out.
 function M.patterns_parent_item(which, label)
+	-- How many are saved for this dummy, and how many of them are ticked.
+	local function held()
+		local row = pattern_store()[which]
+		local list = row and row[tostring(cid_num())]
+		local items = (type(list) == "table" and type(list.items) == "table")
+			and list.items or {}
+		local on = 0
+		for _, it in ipairs(items) do if it.use == true then on = on + 1 end end
+		return #items, on
+	end
 	return {
 		name = label,
 		draw = function(self, x, y, selected)
-			local row = pattern_store()[which]
-			local list = row and row[tostring(cid_num())]
-			local items = (type(list) == "table" and type(list.items) == "table")
-				and list.items or {}
-			local on = 0
-			for _, it in ipairs(items) do if it.use == true then on = on + 1 end end
-			local state
-			if #items == 0 then
-				state = "Empty"
-			else
-				state = #items .. " saved, " .. on .. " ticked"
-			end
+			local saved, on = held()
+			local state = (saved == 0) and "Empty" or (on .. "/" .. saved)
 			gui.text(x, y, (selected and "< " or "") .. self.name .. " : "
 				.. cid_name() .. " : " .. state .. "  >",
 				selected and text_selected_color or text_default_color,
@@ -3117,7 +3120,9 @@ function M.patterns_parent_item(which, label)
 		left = function() end,
 		legend = function() return "Right or LP: Open" end,
 		description = function()
-			return "Named Action Steps lists, saved so they can be picked again."
+			local saved, on = held()
+			return ((saved > 0) and (on .. "/" .. saved .. ": " .. on .. " ticked of " .. saved .. " saved.\n") or "")
+				.. "Named Action Steps lists, saved so they can be picked again."
 				.. "\nTick the ones to use: one ticked runs that one, several"
 				.. " ticked pick between them."
 				-- Not "below": this row shows only for Reversal - Action Patterns

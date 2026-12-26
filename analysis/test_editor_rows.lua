@@ -968,9 +968,8 @@ do
   eq("Special と追い打ちに同じ技は出ない", both, 0)
 
   -- ゲームデータが空中版しか名乗っていない技。ザベルのデスハリケーンは
-  -- 0x02 "Air Death Hurricane" だけがあり、isReversalMove が false だったので
-  -- どの一覧にも出ていなかった。QCB + K は地上でも同じコマンドなので、
-  -- 空中専用ではない = "(Air)" は付かない。
+  -- 0x02 "Air Death Hurricane" だけがある。QCB + K は地上でも同じコマンドで、
+  -- 番号も同じなので、空中専用ではない = "(Air)" は付かない。
   ram[0xFF8400 + 0x382] = 0x04
   ram[0xFF8800 + 0x382] = 0x04
   local dh = nil
@@ -981,20 +980,18 @@ do
   eq("行は Death Hurricane", dh and dh.label, "Death Hurricane")
   eq("(Air) は付かない", dh and dh.label:find("(Air)", 1, true) ~= nil, false)
   eq("コマンドは QCB", dh and dh.command.motion, "QCB")
-  -- 値を書き込む経路には出さない。0x02 は空中版の値で、地上で書くと
-  -- 「進行中の行動を上書きする」危険な形になる。他の "Air ..." が全て
-  -- isReversalMove = false なのはそのため。
+  -- 値を書き込む経路 (Character Specific) にも出す (2026-12-25)。以前は
+  -- 「0x02 は空中版の値」と読んで外していたが、ROM では 1 つの値で両方を兼ね、
+  -- 技の最初の処理が $38 を見て地上用か空中用を選ぶ (0x036D34)。
+  -- 一覧の表示も、この編集画面と同じ "Death Hurricane" (list_name)。
   local rev = M.get_player_movelists().P2.reversal_names
-  local in_cs = false
-  for _, n in ipairs(rev) do if n == "Air Death Hurricane" then in_cs = true end end
-  eq("Character Specific には出さない", in_cs, false)
-  -- 旗そのもの。isReversalMove を立てて直すのは間違い。
-  local cm = io.open("charMoves.lua"):read("*a")
-  eq("値の行は isReversalMove = false のまま",
-     cm:find('name = "Air Death Hurricane",    conditions = {}, isReversalMove = false', 1, true) ~= nil,
-     true)
-  eq("代わりに isActionStepOnly で拾う",
-     cm:find("isActionStepOnly = true", 1, true) ~= nil, true)
+  local at = nil
+  for i, n in ipairs(rev) do if n == "Death Hurricane" then at = i end end
+  eq("Character Specific に出る", at ~= nil, true)
+  -- p2_reversal_list は並び順の番号で保存される。途中に入れると、
+  -- 保存済みの選択がずれる。
+  eq("一覧の最後に足してある", at, #rev)
+  eq("その前は今までどおり Taunt まで 8 行", rev[8] .. "/" .. #rev, "Taunt/9")
 
   -- 空中専用の技は、同じコマンドの地上技と 1 行にまとめない。まとめると
   -- 片方が一覧から消える。行の名前で見分けが付くことも要る。

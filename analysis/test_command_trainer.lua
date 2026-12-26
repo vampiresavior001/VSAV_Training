@@ -52,39 +52,6 @@ local agg = menu:find('"Show Air Guard Gaps", training_settings', 1, true)
 local ftt = menu:find('"Show Frame Trap Trainer", training_settings', 1, true)
 eq("行がある", a ~= nil, true)
 eq("Show Air Guard Gaps のすぐ下 (本人、2026-10-11)", agg ~= nil and ftt ~= nil and a ~= nil and agg < a and a < ftt, true)
--- ITS LONGEST VALUE RUNS PAST WHERE THE SECOND COLUMN STARTS, selected:
--- "< Command Trainer : Midnight Pleasure >". That is clear only while no
--- second-column row is on its line. The draw loop puts rows 1-11 in the first
--- column and row 11 + n on the line of row n (menu.lua: _draw_index > 10).
--- Which rows are drawn depends on Tick Data (its three children) and Show
--- Action Timeline (Timeline Cut), so every state is worked out here -
--- test_menu_layout looks at a fresh install only.
-do
-	local tb = menu:find('name = "Trainer"', 1, true)
-	local te = menu:find('reset_tab_item("Trainer")', tb or 1, true)
-	local order = {}
-	local tab = menu:sub(tb or 1, te or 1):gsub("_ct_item,", 'x_menu_item("Seq. Command Trainer",')
-	for label in tab:gmatch('_menu_item%("([^"]+)"') do order[#order + 1] = label end
-	order[#order + 1] = "Reset This Tab"
-	local TD_CHILD = { ["Tick Data Side"] = true, ["Show Meaty Timing"] = true, ["Show Action Timeline"] = true }
-	local states = {
-		{ "Tick Data OFF", false, false },
-		{ "Tick Data ON・Action Timeline OFF", true, false },
-		{ "Tick Data ON・Action Timeline ON", true, true },
-	}
-	for _, st in ipairs(states) do
-		local shown = {}
-		for _, l in ipairs(order) do
-			local hidden = (TD_CHILD[l] and not st[2])
-				or (l == "Timeline Cut (Free Ticks)" and not (st[2] and st[3]))
-			if not hidden then shown[#shown + 1] = l end
-		end
-		local k = nil
-		for i, l in ipairs(shown) do if l == "Seq. Command Trainer" then k = i end end
-		local clear = k ~= nil and (k > 11 or shown[k + 11] == nil)
-		eq(st[1] .. ": 同じ高さの右の列に行が無い (" .. tostring(k) .. " 行目 / 全 " .. #shown .. ")", clear, true)
-	end
-end
 -- The values and help come from _ct at the top of get_menu(): name,
 -- character and inputs per command, the shared rules under each.
 eq("行は _ct から作った値と説明を使う",
@@ -133,19 +100,6 @@ eq("順押しの技が無いキャラ (サスカッチ) は Off のまま", walk
 eq("ほかのキャラの技 (DI) を選んだままリリスにして右: LI へ", T.step(2, 1, 0x0E), 5)
 eq("同じく左: Off へ", T.step(2, -1, 0x0E), 1)
 eq("範囲外の値は Off から数える", T.step(99, 1, 0x05), 2)
--- Every help line within the width the other rows keep to: the Off text, the
--- rules, and each command's first line.
-local longest, widest = 0, ""
-local function measure(line) if #line > longest then longest, widest = #line, line end end
-local rules = menu:sub(menu:find("local _ct_rules =", 1, true) or 1, menu:find("local _ct_names", 1, true) or 1)
-local offh = menu:sub(menu:find("local _ct_help =", 1, true) or 1, menu:find("for _, _c in ipairs(_ct) do", 1, true) or 1)
-for _, src in ipairs({ rules, offh }) do
-	for q in src:gmatch('"([^"]*)"') do
-		for line in (q .. "\\n"):gmatch("(.-)\\n") do measure(line) end
-	end
-end
-for _, c in ipairs(ct) do measure(c[1] .. ", " .. c[2] .. ": " .. c[3] .. ".") end
-eq("説明の 1 行は 79 文字まで (最長 " .. longest .. ": " .. widest .. ")", longest <= 79, true)
 
 -- ---------------------------------------------------------------------------
 print("[2] 1 回の試行")

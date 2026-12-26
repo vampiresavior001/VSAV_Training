@@ -307,9 +307,18 @@ local process_box_type = {
 	end,
 }
 
+-- A box is worked out in a copy of its entry in the list above. The entries are
+-- flat - numbers, strings, a type - so one level is the whole of it: copytable
+-- recursed into every key and value, twelve times a frame for the two players.
+local function copy_entry(box_entry)
+	local box = {}
+	for k, v in pairs(box_entry) do box[k] = v end
+	return box
+end
+
 define_box = {
 	["hitbox ptr"] = function(obj, box_entry)
-		local box = copytable(box_entry)
+		local box = copy_entry(box_entry)
 
 		if obj.projectile and box.no_projectile then
 			return nil
@@ -527,8 +536,11 @@ local update_hitboxes = function()
 	end
 	local screen_left_ptr = game.address.screen_left or game.get_cam_ptr()
 	local screen_top_ptr  = game.address.screen_top or screen_left_ptr + 0x4
+	-- Each sample moves down one place. Moved, not copied: the last place gets a
+	-- table of its own right below, so no two places ever hold the same one, and
+	-- what is added to a sample on its way (the throw boxes) goes along with it.
 	for f = 1, DRAW_DELAY do
-		frame_buffer[f] = copytable(frame_buffer[f+1])
+		frame_buffer[f] = frame_buffer[f+1]
 	end
 
 	frame_buffer[DRAW_DELAY+1] = {

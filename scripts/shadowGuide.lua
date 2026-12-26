@@ -322,7 +322,9 @@ end
 function M.registerAfter()
 	if not logging() then return end
 	local now = emu.framecount()
-	if now - last_write < 300 or next(counts) == nil then return end
+	-- A state load takes the count back below last_write: written at once then,
+	-- not after the count has caught up again.
+	if (now >= last_write and now - last_write < 300) or next(counts) == nil then return end
 	last_write = now
 	local f = io.open(LOG, started and "a" or "w")
 	if f == nil then return end

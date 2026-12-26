@@ -283,7 +283,7 @@ do
 	eq("Restore State の行がある (メニューを閉じてから)", menu:find('{ name = "Restore State",', 1, true) ~= nil
 	   and menu:find("globals.trainingState.request_restore()", 1, true) ~= nil, true)
 	eq("  Save State は確認してから (Yes / No、Yes から)", menu:find("validate = function(_self) save_state_ask() end,", 1, true) ~= nil
-	   and menu:find('make_popup(112, 84, 272, 144, { _yes, _no }, "Save the state here?")', 1, true) ~= nil
+	   and menu:find('make_popup(36, 84, 196, 144, { _yes, _no }, "Save the state here?")', 1, true) ~= nil
 	   and menu:find("current_popup.selected_index = 1\n", 1, true) ~= nil, true)
 	eq("  Yes は同じ窓口 (trainingState.save)", menu:find("globals.trainingState.save()", 1, true) ~= nil, true)
 	eq("  確認の左は戻る (Yes でも)", menu:find("function _yes:left() current_popup = nil end", 1, true) ~= nil

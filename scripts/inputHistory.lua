@@ -965,7 +965,12 @@ function draw_input_history(_history, _x, _y, _is_left)
 		- (num_buttons_only * _step_x_buttons_only)
 		- (num_event * _step_x_event)
 
-	
+	-- PAST THE LEFT EDGE, AND SO IS EVERY COLUMN STILL TO COME: _current_x only
+	-- goes down. The furthest right a column draws is 58 past it (SUCCESS with
+	-- its Tick count). Eighty columns are kept and about a dozen fit, so most of
+	-- this loop drew where nothing shows.
+	if _current_x < -80 then break end
+
     local _entry_offset = 0
     if _is_left then _entry_offset = 13 end
     draw_input_history_entry(_entry, _current_x + _entry_offset, _y, color, step)

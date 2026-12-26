@@ -189,6 +189,24 @@ end
 want("離して押し直せば効く (下+右)", getx(P2) < getx(P1), true)
 want("右端まで行った", getx(P1) >= 940, true)
 
+-- A STATE LOAD TAKES emu.framecount() BACK to the count the state was saved
+-- with (FBNeo burner/state.cpp). The last firing is then ahead of the next one,
+-- and "at most one frame after it" was true of every number below it: the
+-- first press after a restore was taken for the end of an old hold.
+reset()
+frame = 5000
+hold_down_with("P1 Right")
+hotkey()
+for _ = 1, 200 do frame = frame + 1 pos.registerBefore() end
+want("読み込む前の 1 回押し (下+右)", getx(P1) >= 940, true)
+reset()
+frame = 1200
+hold_down_with("P1 Left")
+frame = frame + 1
+hotkey()
+for _ = 1, 200 do frame = frame + 1 pos.registerBefore() end
+want("状態を読み込んだ後の、最初の 1 回押しが効く (下+左)", getx(P1) <= 340, true)
+
 -- A STATE LOADED IS NOT A ROUND STARTING (user, 2026-10-16: "ステートセーブにより
 -- スタート位置を忘れるバグあり"). A load puts both characters somewhere else in
 -- one frame, which is what a round change looks like; the master's load

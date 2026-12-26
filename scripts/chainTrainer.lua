@@ -164,6 +164,11 @@ local opp_char = nil
 local lv = { tick = nil, now = nil, prev = nil }
 -- The ground normal that began, until its first contact: { tick, str, typ, key }.
 local started = nil
+-- move_started's last row, and the measured side's $06 on its last row (a
+-- special starting is a change into one of M.SPECIAL). Declared above M.reset,
+-- which clears them: below it, it cleared two globals of these names instead.
+local mv = nil
+local last06 = nil
 
 -- 2 P1, 3 P2; 1 (or anything else) Off.
 function M.side()
@@ -248,10 +253,6 @@ local function attacking(r) return (r.air or 0) == 0 and not free(r) end
 -- punch-kick with $105 up (a chain); inside a dash already on, $105 rising
 -- (a dash raises $105 by itself for some characters, Zabel's on its first
 -- tick, so that tick only learns the values).
-local mv = nil
--- The measured side's $06 on its last row: a special starting is a change into
--- one of M.SPECIAL.
-local last06 = nil
 local function move_started(r)
 	local s, f, s06 = r.s1b8 or 0, r.f105 or 0, b06(r.state or 0)
 	local id = (f ~= 0) and ((r.str or 0) * 256 + (r.typ or 0)) or nil
@@ -785,6 +786,8 @@ local function width(l)
 end
 
 function M.draw()
+	-- Where the box ends, for hud.lua's free_place; nil while it is off.
+	M.bottom = nil
 	if M.side() == nil then return end
 	local lines = M.lines()
 	local x, y = M.X, M.Y
@@ -798,6 +801,7 @@ function M.draw()
 	local w = 0
 	for _, l in ipairs(lines) do w = math.max(w, width(l)) end
 	gui.box(x - 2, y - 1, x + w * CH + 2, y + #lines * ROW, "#00000099", "#00000055")
+	M.bottom = y + #lines * ROW
 	for i, l in ipairs(lines) do
 		local cx = x
 		for _, c in ipairs(l) do

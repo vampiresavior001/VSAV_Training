@@ -124,6 +124,10 @@ local commandTrainerModule = require "./scripts/commandTrainer"
 local chainLogModule     = require "./scripts/chainLog"
 -- Chain Trainer (Trainer tab): draws from chainLog's rows.
 local chainTrainerModule = require "./scripts/chainTrainer"
+-- Reversal Trainer (Trainer tab): once a Tick, from the ticker.
+local reversalTrainerModule = require "./scripts/reversalTrainer"
+-- Show Unblockable (Trainer tab): an exec hook, at start-up.
+local unblockableModule = require "./scripts/unblockable"
 -- Auto Mash (Dummy tab): the dummy mashes inside a grab that reads it. Exec
 -- hooks, at start-up; the same hooks feed the Mash Meter.
 local grabMashingModule  = require "./scripts/grabMashing"
@@ -509,6 +513,8 @@ emu.registerstart(function()
 	commandTrainerModule.registerStart()
 	chainLogModule.registerStart()
 	chainTrainerModule.registerStart()
+	reversalTrainerModule.registerStart()
+	unblockableModule.registerStart()
 	grabMashingModule.registerStart()
 	shadowGuideModule.registerStart()
 	gameFreezeModule.registerStart()
@@ -1005,6 +1011,8 @@ emu.registerafter(function() --recording is done after the frame, not before, to
 	commandTrainerModule.registerAfter()
 	chainLogModule.registerAfter()
 	chainTrainerModule.registerAfter()
+	reversalTrainerModule.registerAfter()
+	unblockableModule.registerAfter()
 	grabMashingModule.registerAfter()
 	quickRecordingModule.registerAfter()
 	trainingStateModule.registerAfter()
@@ -1042,6 +1050,13 @@ end)
 if savestate.registersave and savestate.registerload then --registersave/registerload are unavailable in some emus
 
 	savestate.registersave(function(slot)
+		-- WHAT THE GAME'S MEMORY DOES NOT HOLD GOES WITH THE STATE: what the
+		-- dummy's reversal noted about the stun it is in, the hits its guard has
+		-- counted, the life refill's wait. Each is put back on the load below, so
+		-- that every restore of a state plays the way the first pass did.
+		guardCancelModule.registerSave(slot)
+		autoguardModule.registerSave(slot)
+		healthAndMeter.registerSave(slot)
 		macroLuaModule.registerSave(slot)
 	end)
 	
@@ -1069,19 +1084,34 @@ if savestate.registersave and savestate.registerload then --registersave/registe
 		frameMeterModule.registerLoad()
 		commandTrainerModule.reset()
 		chainTrainerModule.reset()
+		-- The recovery in progress only: the lines so far stay (a practice loop
+		-- that loads a state each time would never show any).
+		reversalTrainerModule.discard()
+		unblockableModule.reset()
 		grabMashingModule.reset("load")
 		grabMashingModule.reset_meter()
 		quickRecordingModule.reset("load")
 		autoguardModule.after_load()
+		autoguardModule.registerLoad(slot)
 		macroLuaModule.registerLoad(slot)
 		globals.dmg_calc.red_life = 0
 		globals.dmg_calc.white_life = 0
+		healthAndMeter.registerLoad(slot)
 		input_history[1] = {}
 		input_history[2] = {}
 		globals.last_dash_ended = nil
 		globals.last_dash_started = nil
 		globals.last_attack_started = nil
 		globals.last_attack_ended = nil
+		-- The load has set emu.framecount() back to the count the state was saved
+		-- with, so a number stamped before it is ahead of now: the Jump In
+		-- trainer's hit would be measured as a negative gap, the Fastest /
+		-- +N Tick line would come back when the count reached it again, and the
+		-- guard's Back (GA.ag_reaim) would pass for this frame's.
+		globals.jump_in_attack_start = nil
+		globals.jump_in_attack_end = nil
+		globals.p2_fastest = nil
+		globals.ag_back = nil
 		globals.p2_hit_or_block_begin = nil
 		globals.p2_hit_or_block_end = nil
 
@@ -1100,6 +1130,9 @@ if savestate.registersave and savestate.registerload then --registersave/registe
 		-- them, which is the same fault this whole block exists to prevent.
 		actionSequenceEditorModule.abort("savestate_load")
 		actionSequenceRunnerModule.cancel()
+		-- And what the reversal's arming kept about the stun the dummy was in:
+		-- the loaded game is in another one, or in none.
+		guardCancelModule.registerLoad(slot)
 		-- And a Character Specific poke waiting out its Random Start Wait: it is
 		-- due on a tick counted from before the load.
 		if guard_action_input ~= nil then guard_action_input.csp_due = nil end
@@ -1197,6 +1230,10 @@ while true do
 		if not _ct_ok then gui.text(210, 38, "Seq. Command Trainer: " .. tostring(_ct_err):sub(1, 60), "#FF0000") end
 		local _cht_ok, _cht_err = pcall(chainTrainerModule.draw)
 		if not _cht_ok then gui.text(210, 46, "Chain Trainer: " .. tostring(_cht_err):sub(1, 60), "#FF0000") end
+		local _rvt_ok, _rvt_err = pcall(reversalTrainerModule.draw, hudModule.free_place())
+		if not _rvt_ok then gui.text(210, 54, "Reversal Trainer: " .. tostring(_rvt_err):sub(1, 60), "#FF0000") end
+		local _ubk_ok, _ubk_err = pcall(unblockableModule.draw)
+		if not _ubk_ok then gui.text(210, 62, "Show Unblockable: " .. tostring(_ubk_err):sub(1, 60), "#FF0000") end
 		vsavScriptModule.guiRegister(display_hud, display_movelist)
 		cps2HitboxModule.guiRegister(globals.options.display_hitbox_default, use_hb_config)
 		vsavScriptModule.runCheats()

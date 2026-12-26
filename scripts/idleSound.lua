@@ -129,7 +129,9 @@ local function hex(n, w) return string.format("0x%0" .. w .. "X", n) end
 function M.registerAfter()
 	if not dirty or not logging() then return end
 	local now = emu.framecount()
-	if now - last_write < 60 then return end
+	-- A state load takes the count back below last_write: written at once then,
+	-- not after the count has caught up again.
+	if now >= last_write and now - last_write < 60 then return end
 	last_write = now
 	dirty = false
 	local f = io.open("reversal_logs/idle_sound.json", "w")

@@ -211,8 +211,11 @@ local function get_counter_attack_button()
         parsed = 'LP+LK'
     elseif counter_attack_button == 0xB then
         parsed = 'MP+MK'
+    -- 0xC is the menu's twelfth row, HP+HK. It answered 'MP+MK' - the row above
+    -- it, again - so choosing HP+HK pressed the two mediums and nothing said so
+    -- (analysis/test_specified_buttons.lua walks both lists).
     elseif counter_attack_button == 0xC then
-        parsed = 'MP+MK'
+        parsed = 'HP+HK'
     end
 
     return parsed
@@ -430,31 +433,21 @@ local function parsed_dummy_state()
     }
 end
 
+-- BY POSITION, WHICH IS WHAT THE MENU SAVES. Until 2026-12-26 the position was
+-- turned into the name the list shows and the row looked up by that: two rows of
+-- one name both gave the last of them, and a row could not be shown under
+-- another name (charMoves.lua, list_name).
 local function get_p1_char_specific_reversal()
     local current = globals.options.p1_reversal_list
     if globals.p1_current_move_list then
-        local move_name = globals.p1_current_move_list[current] 
-        local move_object
-        for k, v in pairs( globals.char_moves.P1.reversals) do
-            if v["name"] == move_name then
-                move_object = v
-            end
-        end
-        return move_object
+        return globals.char_moves.P1.reversals[current]
     end
 end
 
 local function get_p2_char_specific_reversal()
     local current = globals.options.p2_reversal_list
     if globals.p2_current_move_list then
-        local move_name = globals.p2_current_move_list[current] 
-        local move_object
-        for k, v in pairs( globals.char_moves.P2.reversals) do
-            if v["name"] == move_name then
-                move_object = v
-            end
-        end
-        return move_object
+        return globals.char_moves.P2.reversals[current]
     end
 end
 
@@ -579,7 +572,7 @@ local function get_anak_projectile()
         memory.writeword(0xFF8400 + 0xAA, 0x0000)
 
     elseif current == 10 then
-        -- "Lillith Soul Flash"
+        -- "Lilith Soul Flash"
         memory.writebyte(0xff8782, 0x06)
         memory.writeword(0xFF8400 + 0xA6, 0x330E)
         memory.writeword(0xFF8400 + 0xA8, 0xFF0A)
@@ -844,12 +837,23 @@ local dummyStateModule = {
             get_dummy_state = get_dummy_state,
         }
     end,
+    -- THE PER-TICK STATE HOLDS WHAT ITS READERS READ.
+    --
+    -- rawStateService.lua follows these four from Tick to Tick and nothing else
+    -- subscribes. The whole of get_dummy_state() used to be built for them -
+    -- about ninety memory reads and a hundred fields, on every Tick on top of
+    -- the frame's own - and the last hundred of those tables were kept. Another
+    -- field is one more line here, as get_dummy_state() has it.
     ["dummy_state_service_updater"] = function(cycle, frame, tick)
-        local state = get_dummy_state()
-        state["cycle"] = cycle
-        state["frame"] = frame
-        state["tick"] = tick
-        dummy_state_producer(state)
+        dummy_state_producer({
+            p1_is_dashing   = memory.readbyte(0xFF8400 + 0x115) ~= 0,
+            p1_is_attacking = memory.readbyte(0xFF8400 + 0x105) ~= 0,
+            p1_is_crouching = memory.readbyte(0xFF8400 + 0x121) ~= 0,
+            p1_in_air       = memory.readbyte(0xFF8400 + 0x38) ~= 0,
+            cycle = cycle,
+            frame = frame,
+            tick  = tick,
+        })
     end,
     ["dummy_state_service"] = function()
       return dummy_state_producer
