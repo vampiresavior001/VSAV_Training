@@ -19,6 +19,49 @@ See each release for details. Features are listed by their current menu names.
 
 ---
 
+## v11.7.42
+
+**Affected:** players who use `Char. Specific` with `Reversal Strength` set to `ES`  
+**Settings change:** none
+
+ES specials done with `Char. Specific` now run in the same state as when they
+are done by command. Morrigan's `Valkyrie Turn`, which never ended with `ES`, is
+fixed too.
+
+### Fix: ES specials with Char. Specific
+
+- With `Reversal Strength` set to `ES`, the move still started in the state of
+  a normal special. It now starts in the state the game uses for ES versions.
+  EX moves were fixed in [v11.7.41](#v11741)
+- Aulbath's `Gas` changed to a wrong color partway through. It now keeps the
+  blue-white ES flash
+- The dummy could gain meter during an ES move. As when it is done by command,
+  it no longer does
+- The `Fastest` readout, shown when the dummy acts as early as it can, says `ES`
+  for these moves instead of `Special`
+- Moves with no ES version, such as `Taunt` and `Quick Move`, and the `Light`,
+  `Medium` and `Heavy` strengths are unchanged
+
+### Fix: Morrigan's Valkyrie Turn
+
+- With `Reversal Strength` set to `ES`, `Valkyrie Turn` never ended: the dummy
+  kept flying off the screen. The move has no ES strength, so `ES` now gives the
+  same move as `Light`. `Light`, `Medium` and `Heavy` are unchanged
+
+### Verified in-game
+
+With `Reversal Strength` set to `ES`, verified in-game that every character's ES
+and EX moves run to the end (automated inputs).
+
+- `Reversal - Char. Specific`: after a block, after a hit and on wake-up; close
+  and far; with the sides swapped. Q-Bee has no reversal on wake-up in the game
+  itself
+- `Counter - Char. Specific`: after a block and after a hit
+- With each of the 15 characters as the player's character (after a block)
+- Anakaris's `Spell of Turn - OUT`: after absorbing a projectile
+
+---
+
 ## v11.7.41
 
 **Affected:** all players (getting back to the tabs in the menu, and when life refills), and players using `Show Unblockable (Zabel)` (it has a new name) or `Char. Specific`  

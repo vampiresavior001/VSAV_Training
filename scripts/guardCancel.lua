@@ -196,15 +196,20 @@ end
 -- globals.char_moves.P2 is rebuilt every frame by charMovesModule.registerBefore(),
 -- called earlier in the same frame (vsav_training_master_script.lua), so this
 -- reads already-current data rather than recomputing anything itself.
-local function move_is_ex(move_value)
+--
+-- Returns the $06 the game itself starts the move in: 0x12 for an EX move, 0x10
+-- for the ES version of a special, 0x0E for the rest. A row with noES has no ES
+-- version, and its command starts it in 0x0E whatever the buttons.
+local function state_of_move(move_value, move_strength)
 	local moves = globals.char_moves and globals.char_moves.P2 and globals.char_moves.P2.all
-	if not moves then return false end
-	for _, m in pairs(moves) do
+	for _, m in pairs(moves or {}) do
 		if m.value == move_value then
-			return m.isEX == true
+			if m.isEX == true then return 0x12 end
+			if move_strength == 0x06 and m.noES ~= true then return 0x10 end
+			return 0x0E
 		end
 	end
-	return false
+	return 0x0E
 end
 
 -- FEATURE: Anakaris's Pit of Blame ("咎めの穴") is selected like any other
@@ -255,6 +260,7 @@ end
 -- exactly the state a reversal comes out of, the byte has to be cleared
 -- rather than waited out. Cancelling recovery is what a reversal does anyway.
 local function poke_special(move_value, move_strength)
+	local state = state_of_move(move_value, move_strength)
 	memory.writebyte(0xFF8902, move_strength)
 	memory.writebyte(0xFF8906, move_value)
 	-- Character Specific skips command recognition, so throw
@@ -273,7 +279,7 @@ local function poke_special(move_value, move_strength)
 	-- not the strength: a handful of moves per character (e.g. Morrigan's
 	-- Darkness Illusion) are inherently EX-only, marked isEX = true in their
 	-- charMoves.lua entry - that field is what the dead "isEX" branch should
-	-- have been reading. move_is_ex() above does that lookup.
+	-- have been reading. state_of_move() above does that lookup.
 	--
 	-- VALUES CORRECTED against the original comment: the comment (kept from
 	-- before this was enabled) labelled 0x1E as ES and 0x1C as EX. Real
@@ -290,7 +296,7 @@ local function poke_special(move_value, move_strength)
 	-- which re-writes it for a few frames past the poke so it wins that race
 	-- regardless of which path the reversal came from.
 	local palette_value = nil
-	if move_is_ex(move_value) then
+	if state == 0x12 then
 		palette_value = 0x1E
 	elseif move_strength == 0x06 then
 		palette_value = 0x1C
@@ -404,12 +410,13 @@ local function poke_special(move_value, move_strength)
 	-- some moves end at once unless their owner's $06 is 0x12 (0x06CCF4,
 	-- 0x07A65C ...), and the EX flash comes back by itself only there. 0x02321C
 	-- does its start-up when $181 is 0.
-	if move_is_ex(move_value) then
+	--
+	-- An ES special likewise runs in 0x10 (0x02984C). 0x0231F4 is its start-up,
+	-- with the ES flash (0x1C), and there it does not build meter (0x029A48).
+	if state ~= 0x0E then
 		memory.writebyte(0xFF8981, 0x00)
-		memory.writeword(0xFF8806, 0x1200)
-	else
-		memory.writeword(0xFF8806, 0x0E00)
 	end
+	memory.writeword(0xFF8806, state * 0x100)
 	-- FIX: was 0xFF87B5, which is P1+0x3B5. Every other write in this
 	-- function targets the dummy at P2 (0xFF8800+), so this one was
 	-- inconsistent - most likely a P1 address left unconverted. Corrected to
@@ -506,6 +513,10 @@ local function run_one_frame_special()
 
 	local move_value = selected_move.value
 	local move_strength = globals.dummy.p2_reversal_strength
+	-- Valkyrie Turn has no strength 6 (charMoves.lua, its row).
+	if move_strength == 0x06 and selected_move.es_strength ~= nil then
+		move_strength = selected_move.es_strength
+	end
 
 	-- FIX: don't poke over an action that is already running.
 	--

@@ -20,6 +20,11 @@ local function get_character(base_addr)
     elseif char_id == 0x18 	then return "Oboro" end
 end
 
+-- noES: the move has no ES version. Every other special starts through 0x02984C,
+-- which puts $06 at 0x10 instead of 0x0E when the strength is 6; the commands of
+-- these rows write 0x0E themselves (Gallon's 8 Beast Cannon has no command).
+-- guardCancel.lua picks the state from it; test_char_specific_ids.lua holds the
+-- list read off the ROM.
 function get_moves_Morrigan()
     -- PL1 (MO) FF8506
     -- 00 = Finishing Shower
@@ -40,10 +45,13 @@ function get_moves_Morrigan()
         {value = 0x06, name = "Air Soul Fist",      conditions = {}, isReversalMove = false },
         {value = 0x08, name = "Darkness Illusion",  conditions = {}, isReversalMove = true  , isEX = true},
         {value = 0x0A, name = "Cryptic Needle",     conditions = {}, isReversalMove = true  , isEX = true},
-        {value = 0x0C, name = "Valkyrie Turn",      conditions = {}, isReversalMove = true  , isEX = true},
+        -- es_strength: what ES is written as. The game takes this move's strength off
+        -- a table of its own (0x039A06), never 6, and the move reads its speed by it
+        -- (0x03A9C6): three entries. With 6 it read past them and flew off for good.
+        {value = 0x0C, name = "Valkyrie Turn",      conditions = {}, isReversalMove = true  , isEX = true, es_strength = 0x00 },
         {value = 0x0E, name = "Vector Drain",       conditions = {}, isReversalMove = true  },
         {value = 0x10, name = "Pursuit",            conditions = {}, isReversalMove = false , isPursuit = true },
-        {value = 0x12, name = "Taunt",              conditions = {}, isReversalMove = true },
+        {value = 0x12, name = "Taunt",              conditions = {}, isReversalMove = true , noES = true },
         -- {value = 0x14, name = "Incomplete Animation - Invincible"},
     }
 end
@@ -77,12 +85,12 @@ function get_moves_Demitri()
         -- name stays the game data name: saved steps and the reversal list are
         -- keyed on it, the same rule the command table's display_name follows.
         {value = 0x06, name = "Dash DP",            conditions = {}, isReversalMove = true, display_name = "Demon Cradle" },
-        {value = 0x08, name = "Negative Stolen",    conditions = {}, isReversalMove = true  },
+        {value = 0x08, name = "Negative Stolen",    conditions = {}, isReversalMove = true , noES = true },
         {value = 0x0A, name = "Pursuit",            conditions = {}, isReversalMove = false , isPursuit = true },
         {value = 0x0C, name = "Bat Spin",           conditions = {}, isReversalMove = true  },
         {value = 0x0E, name = "Demon Billion",      conditions = {}, isReversalMove = true  , isEX = true  },
         {value = 0x10, name = "Midnight Bliss",     conditions = {}, isReversalMove = true  , isEX = true  },
-        {value = 0x12, name = "Taunt",              conditions = {}, isReversalMove = true  },
+        {value = 0x12, name = "Taunt",              conditions = {}, isReversalMove = true , noES = true },
         {value = 0x14, name = "Midnight Pleasure",  conditions = {}, isReversalMove = true  , isEX = true  },
     }
 end
@@ -112,10 +120,10 @@ function get_moves_Bulleta()
         {value = 0x0C, name = "Vert Missile",           conditions = {}, isReversalMove = true  },
         {value = 0x0E, name = "Beautiful Memory",       conditions = {}, isReversalMove = true  , isEX = true },
         {value = 0x10, name = "Sentimental Typhoon",    conditions = {}, isReversalMove = true  },
-        {value = 0x12, name = "Guard Cancel",           conditions = {}, isReversalMove = true  },
+        {value = 0x12, name = "Guard Cancel",           conditions = {}, isReversalMove = true , noES = true },
         {value = 0x14, name = "Cool Hunting",           conditions = {}, isReversalMove = true  , isEX = true},
-        {value = 0x16, name = "Tell Me Why",            conditions = {}, isReversalMove = true  },
-        {value = 0x18, name = "Taunt",            conditions = {}, isReversalMove = true  },
+        {value = 0x16, name = "Tell Me Why",            conditions = {}, isReversalMove = true , noES = true },
+        {value = 0x18, name = "Taunt",            conditions = {}, isReversalMove = true , noES = true },
     }
 end
 function get_moves_Gallon()
@@ -143,12 +151,12 @@ function get_moves_Gallon()
         {value = 0x08, name = "Horiz. Beast Cannon (qcf)",  conditions = {}, isReversalMove = true },
         {value = 0x0A, name = "Vert. Beast Cannon (dp)",    conditions = {}, isReversalMove = true  },
         {value = 0x0C, name = "3-Beast Cannon",             conditions = {}, isReversalMove = false },
-        {value = 0x0E, name = "8 Beast Cannon",     conditions = {}, isReversalMove = true  },
+        {value = 0x0E, name = "8 Beast Cannon",     conditions = {}, isReversalMove = true , noES = true },
         {value = 0x10, name = "2 Beast Cannon",     conditions = {}, isReversalMove = false },
         {value = 0x12, name = "Pursuit",            conditions = {}, isReversalMove = false , isPursuit = true },
         {value = 0x14, name = "Wild Circular",      conditions = {}, isReversalMove = true  },
-        {value = 0x16, name = "Quick Move",         conditions = {}, isReversalMove = true  },
-        {value = 0x18, name = "Taunt",            conditions = {}, isReversalMove = true  },
+        {value = 0x16, name = "Quick Move",         conditions = {}, isReversalMove = true , noES = true },
+        {value = 0x18, name = "Taunt",            conditions = {}, isReversalMove = true , noES = true },
     }
 end
 function get_moves_Victor()
@@ -174,13 +182,13 @@ function get_moves_Victor()
         {value = 0x04, name = "Giga Hammer ~~Easter Egg~~", conditions = {}, isReversalMove = true  },
         {value = 0x06, name = "Giga Buster ~~Easter Egg~~", conditions = {}, isReversalMove = true  },
         {value = 0x08, name = "Pursuit",                    conditions = {}, isReversalMove = false , isPursuit = true },
-        {value = 0x0A, name = "Mega Shock",                 conditions = {}, isReversalMove = true  },
-        {value = 0x0C, name = "Minimum Step",               conditions = {}, isReversalMove = true  },
-        {value = 0x0E, name = "Mega Spike",                 conditions = {}, isReversalMove = true  },
+        {value = 0x0A, name = "Mega Shock",                 conditions = {}, isReversalMove = true , noES = true },
+        {value = 0x0C, name = "Minimum Step",               conditions = {}, isReversalMove = true , noES = true },
+        {value = 0x0E, name = "Mega Spike",                 conditions = {}, isReversalMove = true , noES = true },
         {value = 0x10, name = "Thunder Break",              conditions = {}, isReversalMove = true  , isEX = true },
         {value = 0x12, name = "Mega Forehead",              conditions = {}, isReversalMove = true  },
         {value = 0x14, name = "Mega Stake",                 conditions = {}, isReversalMove = true  },
-        {value = 0x16, name = "Taunt",                      conditions = {}, isReversalMove = true  },
+        {value = 0x16, name = "Taunt",                      conditions = {}, isReversalMove = true , noES = true },
         {value = 0x18, name = "Gerdenheim 3",               conditions = {}, isReversalMove = true  , isEX = true},
     }
 end
@@ -212,10 +220,10 @@ function get_moves_Zabel()
         {value = 0x06, name = "Skull Punish",           conditions = {}, isReversalMove = true  },
         {value = 0x08, name = "Evil Scream",            conditions = {}, isReversalMove = true  , isEX = true },
         {value = 0x0A, name = "Hell Dunk",              conditions = {}, isReversalMove = true  , isEX = true },
-        {value = 0x0C, name = "Hell Gate",              conditions = {}, isReversalMove = true  },
+        {value = 0x0C, name = "Hell Gate",              conditions = {}, isReversalMove = true , noES = true },
         {value = 0x0E, name = "Pursuit",                conditions = {}, isReversalMove = false , isPursuit = true },
         {value = 0x10, name = "Guard Cancel",           conditions = {}, isReversalMove = true  },
-        {value = 0x12, name = "Taunt",                  conditions = {}, isReversalMove = true  },
+        {value = 0x12, name = "Taunt",                  conditions = {}, isReversalMove = true , noES = true },
         {value = 0x02, name = "Air Death Hurricane",    conditions = {}, isReversalMove = true  , list_name = "Death Hurricane" },
     }
 end
@@ -288,12 +296,12 @@ function get_moves_Anakaris()
     -- p2_reversal_list saves a position in this list.
     return {
         {value = 0x00, name = "Coffin",             conditions = {}, isReversalMove = true },
-        {value = 0x02, name = "Spell of Turn - IN", conditions = {}, isReversalMove = true },
+        {value = 0x02, name = "Spell of Turn - IN", conditions = {}, isReversalMove = true , noES = true },
         {value = 0x04, name = "Spell of Turn - OUT",conditions = {}, isReversalMove = true , refusal = out_refusal },
         {value = 0x06, name = "Curse",              conditions = {}, isReversalMove = true },
         {value = 0x08, name = "Cobra Blow",         conditions = {}, isReversalMove = true },
         {value = 0x0A, name = "Hands",              conditions = {}, isReversalMove = true },
-        {value = 0x0C, name = "Float",              conditions = {}, isReversalMove = true , refusal = float_refusal, unlisted = true },
+        {value = 0x0C, name = "Float",              conditions = {}, isReversalMove = true , refusal = float_refusal, unlisted = true , noES = true },
         {value = 0x0E, name = "Pit to Underworld",  conditions = {}, isReversalMove = true  , isEX = true },
         {value = 0x10, name = "Pharoah Magic",      conditions = {}, isReversalMove = true  , isEX = true },
         {value = 0x1E, name = "P. Salvation (Unused)", conditions = {}, isReversalMove = true , isEX = true },
@@ -308,7 +316,7 @@ function get_moves_Anakaris()
         -- (dummyState.lua get_p2_char_specific_reversal) was by name then and
         -- kept the LAST match, so picking "Pit of Blame" in the menu silently
         -- poked 0x1C instead of the correct 0x16 above. Duplicate removed.
-        {value = 0x1A, name = "Taunt",              conditions = {}, isReversalMove = true  },
+        {value = 0x1A, name = "Taunt",              conditions = {}, isReversalMove = true , noES = true },
     }
 end
 function get_moves_Felicia()
@@ -326,8 +334,8 @@ function get_moves_Felicia()
     -- 16 = Command Taunt
     -- 18 = Delta Kick (Previously could have been Sand Scratch ???)
     return {
-        {value = 0x00, name = "Taunt",              conditions = {}, isReversalMove = true  },
-        {value = 0x02, name = "22+KK",              conditions = {}, isReversalMove = true  },
+        {value = 0x00, name = "Taunt",              conditions = {}, isReversalMove = true , noES = true },
+        {value = 0x02, name = "22+KK",              conditions = {}, isReversalMove = true , noES = true },
         {value = 0x04, name = "Rolling Buckler",    conditions = {}, isReversalMove = true  },
         {value = 0x06, name = "Delta Kick",         conditions = {}, isReversalMove = true  },
         {value = 0x08, name = "Cat Spike",          conditions = {}, isReversalMove = true  },
@@ -337,7 +345,7 @@ function get_moves_Felicia()
         {value = 0x10, name = "Head Ride",          conditions = {}, isReversalMove = false },
         {value = 0x12, name = "Toy Touch",          conditions = {}, isReversalMove = false },
         {value = 0x14, name = "Pursuit",            conditions = {}, isReversalMove = false , isPursuit = true },
-        {value = 0x16, name = "Command Taunt",      conditions = {}, isReversalMove = true  },
+        {value = 0x16, name = "Command Taunt",      conditions = {}, isReversalMove = true , noES = true },
         -- {value = 0x18, name = "Delta Kick ?", conditions = {}, isReversalMove = false},
     }
 end
@@ -377,7 +385,7 @@ function get_moves_Bishamon()
         {value = 0x14, name = "K.D. 4+P",       conditions = {}, isReversalMove = false },
         {value = 0x16, name = "K.D. Hayate",    conditions = {}, isReversalMove = false },
         {value = 0x18, name = "K.D. ES-Hayate?",conditions = {}, isReversalMove = false },
-        {value = 0x1A, name = "Taunt",          conditions = {}, isReversalMove = true  },
+        {value = 0x1A, name = "Taunt",          conditions = {}, isReversalMove = true , noES = true },
 
     }
 end
@@ -410,7 +418,7 @@ function get_moves_Aulbath()
         {value = 0x12, name = "Trick Fish",     conditions = {}, isReversalMove = true },
         {value = 0x14, name = "Pursuit",        conditions = {}, isReversalMove = true , isPursuit = true },
         -- {value = 0x16, name = "Incomplete", conditions = {}, isReversalMove = false},
-        {value = 0x18, name = "Taunt",          conditions = {}, isReversalMove = true },
+        {value = 0x18, name = "Taunt",          conditions = {}, isReversalMove = true , noES = true },
     }
 end
 function get_moves_Sasquatch()
@@ -441,7 +449,7 @@ function get_moves_Sasquatch()
         {value = 0x10, name = "Big Brunch",     conditions = {}, isReversalMove = true  },
         {value = 0x12, name = "Big Eisban",     conditions = {}, isReversalMove = true  , isEX = true },
         {value = 0x14, name = "Pursuit",        conditions = {}, isReversalMove = false , isPursuit = true },
-        {value = 0x16, name = "Taunt",          conditions = {}, isReversalMove = true  },
+        {value = 0x16, name = "Taunt",          conditions = {}, isReversalMove = true , noES = true },
         -- {value = 0x18, name = "Incomplete", conditions = {}, isReversalMove = false},
     }
 end
@@ -466,13 +474,13 @@ function get_moves_QBee()
     -- position in this list.
     return {
         {value = 0x00, name = "Delta-A",    conditions = {}, isReversalMove = true  },
-        {value = 0x02, name = "SxP",        conditions = {}, isReversalMove = true  },
+        {value = 0x02, name = "SxP",        conditions = {}, isReversalMove = true , noES = true },
         {value = 0x04, name = "OM",         conditions = {}, isReversalMove = true  },
         {value = 0x06, name = "C>R",        conditions = {}, isReversalMove = true  },
         {value = 0x08, name = "Pursuit",    conditions = {}, isReversalMove = false , isPursuit = true },
         {value = 0x0A, name = "QJ",         conditions = {}, isReversalMove = true  , isEX = true},
         {value = 0x0C, name = "+B",         conditions = {}, isReversalMove = true  , isEX = true},
-        {value = 0x0E, name = "Taunt",      conditions = {}, isReversalMove = true  },
+        {value = 0x0E, name = "Taunt",      conditions = {}, isReversalMove = true , noES = true },
         {value = 0x10, name = "R.M.",       conditions = {}, isReversalMove = true  },
         -- {value = 0x14, name = "Pursuit", conditions = {}, isReversalMove = false},
     }
@@ -493,11 +501,11 @@ function get_moves_LeiLei()
         {value = 0x02, name = "Ankihou",    conditions = {}, isReversalMove = true },
         {value = 0x04, name = "Henkyouki",  conditions = {}, isReversalMove = true },
         {value = 0x06, name = "Senpuubu",   conditions = {}, isReversalMove = true },
-        {value = 0x08, name = "Houtengeki", conditions = {}, isReversalMove = true },
+        {value = 0x08, name = "Houtengeki", conditions = {}, isReversalMove = true , noES = true },
         {value = 0x0A, name = "Chireitou",  conditions = {}, isReversalMove = true , isEX = true },
         {value = 0x0C, name = "Tenraiha",   conditions = {}, isReversalMove = true , isEX = true },
         {value = 0x0E, name = "Chuukadan",  conditions = {}, isReversalMove = true , isEX = true },
-        {value = 0x10, name = "Taunt",      conditions = {}, isReversalMove = true },
+        {value = 0x10, name = "Taunt",      conditions = {}, isReversalMove = true , noES = true },
     }
 end
 function get_moves_Lilith()
@@ -521,12 +529,12 @@ function get_moves_Lilith()
         {value = 0x04, name = "Air Soul Flash", conditions = {}, isReversalMove = false },
         {value = 0x06, name = "Merry Twirl",    conditions = {}, isReversalMove = true  },
         {value = 0x08, name = "Splendor Love",  conditions = {}, isReversalMove = true  , isEX = true},
-        {value = 0x0A, name = "Super Jump",     conditions = {}, isReversalMove = true  },
+        {value = 0x0A, name = "Super Jump",     conditions = {}, isReversalMove = true , noES = true },
         {value = 0x0C, name = "Mystic Arrow",   conditions = {}, isReversalMove = true  },
         -- {value = 0x0E, name = "Soul Flash (Lower?)", conditions = {}, isReversalMove = true },
         -- {value = 0x10, name = "Air Soul Flash (Lower?)", conditions = {}, isReversalMove = true },
         {value = 0x12, name = "Pursuit",        conditions = {}, isReversalMove = false , isPursuit = true },
-        {value = 0x14, name = "Taunt",          conditions = {}, isReversalMove = true  },
+        {value = 0x14, name = "Taunt",          conditions = {}, isReversalMove = true , noES = true },
         {value = 0x16, name = "Puppet Show",    conditions = {}, isReversalMove = true  , isEX = true},
         {value = 0x18, name = "LI",             conditions = {}, isReversalMove = true  , isEX = true},
     }
@@ -552,8 +560,8 @@ function get_moves_Jedah()
         {value = 0x0A, name = "Ira Spinta",     conditions = {}, isReversalMove = true  },
         {value = 0x0C, name = "Nero Fatica",    conditions = {}, isReversalMove = true  },
         {value = 0x0E, name = "Pursuit",        conditions = {}, isReversalMove = false , isPursuit = true },
-        {value = 0x10, name = "San Bassale",    conditions = {}, isReversalMove = true  },
-        {value = 0x12, name = "Taunt",          conditions = {}, isReversalMove = true },
+        {value = 0x10, name = "San Bassale",    conditions = {}, isReversalMove = true , noES = true },
+        {value = 0x12, name = "Taunt",          conditions = {}, isReversalMove = true , noES = true },
         -- {value = 0x14, name = "Unknown Fly State", conditions = {}, isReversalMove = true},
     }
 end

@@ -99,6 +99,44 @@ for _, c in ipairs(CHARS) do
 	want(c[2], table.concat(got, " "), table.concat(wanted, " "))
 end
 
+print("-- ES 版の有無は、ゲームのコマンド処理と同じ")
+-- The ids whose command ends in 0x02984C, the one place that starts a special in
+-- $06 = 0x10 (strength 6). Read off the ROM. Pit of Blame (Anakaris 16) is in it
+-- but is never written by the tool.
+local ES_IDS = {
+	[0x00] = "00 02 04 06 0A 0C 10",
+	[0x01] = "00 02 04 06 0A 0C",
+	[0x02] = "00 02 08 0A 0C 12 14",
+	[0x03] = "00 02 04 06 08 12 14",
+	[0x04] = "00 02 06 0E 10",
+	[0x05] = "02 04 06 0E 10",
+	[0x06] = "00 04 06 08 0A 12 16 18",
+	[0x07] = "04 06 08 0A 12 14 18",
+	[0x08] = "00 02 04 06 08 0A 10",
+	[0x09] = "00 02 0E 10 12 14",
+	[0x0A] = "00 04 06 08 0C 10 14",
+	[0x0C] = "00 04 06 08 10",
+	[0x0D] = "00 02 04 06",
+	[0x0E] = "00 02 04 06 0C 12",
+	[0x0F] = "00 02 04 0A 0C 0E",
+}
+for _, c in ipairs(CHARS) do
+	rows_of(c[1])
+	local wrong = {}
+	for _, m in ipairs(globals.char_moves.P2.reversals) do
+		local has = (" " .. ES_IDS[c[1]] .. " "):find(string.format(" %02X ", m.value), 1, true) ~= nil
+		if has ~= (not m.isEX and not m.noES) then wrong[#wrong + 1] = m.name end
+	end
+	want(c[2], table.concat(wrong, " | "), "")
+	-- The writer looks a move up by its id among all rows and takes the first.
+	local seen, twice = {}, {}
+	for _, m in ipairs(globals.char_moves.P2.all) do
+		if seen[m.value] then twice[#twice + 1] = m.name end
+		seen[m.value] = true
+	end
+	want(c[2] .. " 同じ番号の行が 2 つない", table.concat(twice, " | "), "")
+end
+
 print("-- 並び (p2_reversal_list は位置で保存される) と番号")
 local function listing(cid)
 	local t = {}

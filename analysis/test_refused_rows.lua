@@ -105,7 +105,7 @@ local src = slurp("guardCancel.lua")
 local marks = {}
 local poke, retry
 do
-	local a = assert(src:find("local function move_is_ex(move_value)", 1, true))
+	local a = assert(src:find("local function state_of_move(move_value, move_strength)", 1, true))
 	local b = assert(src:find("local function retry_if_swallowed()", a, true))
 	local e = assert(src:find("\nend\n", b, true))
 	poke, retry = assert(loadstring("local debugKnockdownModule = ...\n" .. src:sub(a, e + 4)
@@ -114,6 +114,7 @@ do
 end
 -- The last Tick of a stun (02/04/00), where a reversal is written. What was
 -- written comes back as "id strength", or "-" for not a single write.
+local in_state = {}
 local function written(m, strength, kind)
 	globals.current_frame = (globals.current_frame or 0) + 10
 	globals.dummy = { p2_char_specific_reversal = m, p2_reversal_strength = strength }
@@ -124,9 +125,12 @@ local function written(m, strength, kind)
 	writes = 0
 	poke()
 	if writes == 0 then return "-" end
-	-- An EX move goes into 0x12 with $181 at 0, everything else into 0x0E.
-	if rd(P2 + 0x05, 3) ~= (m.isEX and 0x001200 or 0x000E00) then return "途中" end
-	if ram[P2 + 0x181] ~= (m.isEX and 0 or 1) then return "$181" end
+	-- An EX move goes into 0x12 and an ES special into 0x10, both with $181 at
+	-- 0; everything else into 0x0E.
+	local es = strength == 6 and not m.isEX and not m.noES
+	if rd(P2 + 0x05, 3) ~= (m.isEX and 0x001200 or es and 0x001000 or 0x000E00) then return "途中" end
+	if ram[P2 + 0x181] ~= ((m.isEX or es) and 0 or 1) then return "$181" end
+	in_state[ram[P2 + 0x06]] = (in_state[ram[P2 + 0x06]] or 0) + 1
 	return string.format("%02X %02X", ram[P2 + 0x106], ram[P2 + 0x102])
 end
 do
@@ -138,16 +142,22 @@ do
 				local got = written(m, strength, 0xFF)
 				if got == "-" then
 					if strength == 0 then silent[#silent + 1] = string.format("%02X %s", cid, m.name) end
-				elseif got ~= string.format("%02X %02X", m.value, strength) then
+				elseif got ~= string.format("%02X %02X", m.value, strength == 6 and m.es_strength or strength) then
 					wrong[#wrong + 1] = m.name .. " " .. got
 				end
 			end
 		end
 	end
 	eq("全キャラの全行を 4 つの強さで試した", tried >= 600, true)
+	eq("3 つの状態がどれも出た", (in_state[0x0E] or 0) > 0 and (in_state[0x10] or 0) > 0 and (in_state[0x12] or 0) > 0, true)
 	eq("書かないのは 3 行だけ (Pit of Blame は前から別の仕組み)", table.concat(silent, " | "),
 		"06 Spell of Turn - OUT | 06 Float | 06 Pit of Blame")
-	eq("ほかの行は、番号も強さも選んだとおり、EX 技は EX の状態で", table.concat(wrong, " | "), "")
+	eq("ほかの行は、番号も強さも選んだとおり、EX 技は EX、ES は ES の状態で", table.concat(wrong, " | "), "")
+
+	-- Valkyrie Turn's own speed table ends at strength 4.
+	local vt = row(dummy_is(5), "Valkyrie Turn")
+	eq("Valkyrie Turn の ES は弱で書く。弱・中・強はそのまま", written(vt, 6, 0xFF) .. " | " .. written(vt, 0, 0xFF)
+		.. " | " .. written(vt, 2, 0xFF) .. " | " .. written(vt, 4, 0xFF), "0C 00 | 0C 00 | 0C 02 | 0C 04")
 
 	local rows = dummy_is(6)
 	local out, float = row(rows, OUT), row(rows, FLOAT)

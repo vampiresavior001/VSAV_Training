@@ -6,7 +6,7 @@ This guide explains how to use VSAV_Training, a Vampire Savior training mode for
 
 This guide uses **PB (Push Block)**, matching the English UI. Menu options are shown by their on-screen names, such as `Show PB Counter`.
 
-For **v11.7.41 / Fightcade 2's FBNeo / Japanese `vsavj` (970519 Japan)**. Installation instructions are for Windows. Unless stated otherwise, you control P1 and the dummy is P2.
+For **v11.7.42 / Fightcade 2's FBNeo / Japanese `vsavj` (970519 Japan)**. Installation instructions are for Windows. Unless stated otherwise, you control P1 and the dummy is P2.
 
 [New here? Start with installation](#02-install) · [Practice defense: PB / GC](#sasquatch-pb-tutorial) · [Test offense: wake-up pressure](#wakeup-pressure-drill) · [Scope and verification](#verification-scope)
 
@@ -694,7 +694,7 @@ The row is hidden for `None`, `Guard Cancel` and `Push Block`. It shares its set
 | `Reversal - Char. Specific` | Activates a character-specific move through internal state changes, rather than normal command input |
 | `Counter - Char. Specific` | Legacy character-specific response with an on-screen crash warning; prefer Specified or Steps for ordinary practice |
 
-**Move and strength for Char. Specific (character-specific moves).** Both `Char. Specific` types use `P2 Reversal List` for the move and `Reversal Strength` (`Light` / `Medium` / `Heavy` / `ES`) for its strength. Throws cannot be done with `Light`. Use `ES` for EX moves.
+**Move and strength for Char. Specific (character-specific moves).** Both `Char. Specific` types use `P2 Reversal List` for the move and `Reversal Strength` (`Light` / `Medium` / `Heavy` / `ES`) for its strength. Throws cannot be done with `Light`. Use `ES` for EX moves. With `ES`, Morrigan's `Valkyrie Turn` is the same as `Light`.
 
 An orange move row means nothing will come out as things stand. Put the cursor on the row to see why at the bottom of the screen (for example, Anakaris's `Spell of Turn - OUT` only comes out while he holds an absorbed projectile). On Q-Bee's wake-up no move comes out, whichever you choose: she has no reversal there.
 
@@ -2047,7 +2047,7 @@ For reports, include version, P1/P2 characters, which character is on each side,
 - Documentation updated: 2026-12-24. This does not include running the procedures in an emulator.
 - Upstream comparison: [`fc2`, 92980a5](https://github.com/NBeing/VSAV_Training/tree/92980a561a10f81fdaf7c8e8b4e4b956bd1316c6). Earliest-input limitations and existing trainers were checked in [upstream menu.lua](https://github.com/NBeing/VSAV_Training/blob/92980a561a10f81fdaf7c8e8b4e4b956bd1316c6/scripts/menu.lua), and input delivery in [upstream controller.lua](https://github.com/NBeing/VSAV_Training/blob/92980a561a10f81fdaf7c8e8b4e4b956bd1316c6/scripts/controller.lua).
 - The comparison covers source-level features and control methods. An emulator A/B comparison and execution of the infinite-combo definitions were not performed while preparing this manual. The infinite-combo examples reflect use cases supplied by the developer.
-- Fork version: v11.7.41. On 2026-12-24 the labels used in this manual were checked against the target version's scripts. First checked at [351e310 (v11.7.16)](https://github.com/vampiresavior001/VSAV_Training/tree/351e31034a3e4eb067e60c4f74f17ec59277ca20).
+- Fork version: v11.7.42. On 2026-12-26 the labels used in this manual were checked against the target version's scripts. First checked at [351e310 (v11.7.16)](https://github.com/vampiresavior001/VSAV_Training/tree/351e31034a3e4eb067e60c4f74f17ec59277ca20).
 - [English README](../README.md) / [English release notes](RELEASE_NOTES.md).
 - Menus/settings: [menu.lua](../scripts/menu.lua), [config.lua](../scripts/config.lua).
 - Controls: [controller.lua](../scripts/controller.lua), [position.lua](../scripts/position.lua).

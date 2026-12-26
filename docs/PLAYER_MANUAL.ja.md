@@ -6,7 +6,7 @@
 
 本書では **AG（アドバンシングガード）** と表記します。英語UIの **Push Block／PB** は同じ機能を指します。設定を探せるよう、`Show PB Counter` などの実際の項目名は変更せず記載します。
 
-対象：**v11.7.41／Fightcade 2 の FBNeo／日本版 `vsavj`（970519 Japan）**。導入手順は Windows 向けです。基本は自分が P1、ダミーが P2 の状態で説明します。
+対象：**v11.7.42／Fightcade 2 の FBNeo／日本版 `vsavj`（970519 Japan）**。導入手順は Windows 向けです。基本は自分が P1、ダミーが P2 の状態で説明します。
 
 [初めて使う方は導入から](#02-install) · [守りを練習する：AG・GC](#sasquatch-ag-tutorial) · [攻めを調べる：起き攻め](#wakeup-pressure-drill) · [対象環境・確認範囲](#verification-scope)
 
@@ -692,7 +692,7 @@ GCも同じ反復で練習できます。一回の試行ではAGかGCのどち�
 | `Reversal - Char. Specific` | キャラクター別の技を内部操作で発動。通常のコマンド入力とは異なる |
 | `Counter - Char. Specific` | 旧来のキャラ別反撃。画面内にもクラッシュの注意書きがあり、通常の練習はSpecifiedやStepsを優先 |
 
-**Char. Specific（キャラクター別の技）の技と強さ。** 2つの `Char. Specific` では、`P2 Reversal List` で技、`Reversal Strength`（`Light`／`Medium`／`Heavy`／`ES`）で強さを選びます。投げは `Light` では出せません。EXの技には `ES` を選んでください。
+**Char. Specific（キャラクター別の技）の技と強さ。** 2つの `Char. Specific` では、`P2 Reversal List` で技、`Reversal Strength`（`Light`／`Medium`／`Heavy`／`ES`）で強さを選びます。投げは `Light` では出せません。EXの技には `ES` を選んでください。モリガンの `Valkyrie Turn` は、`ES` では弱と同じ動きになります。
 
 技の行がオレンジのときは、今の状態では何も出ません。理由は、その行にカーソルを合わせると画面の下に出ます（例：アナカリスの `Spell of Turn - OUT` は、飛び道具を吸い込んでいるときだけ出ます）。キュービーの起き上がりでは、どの技を選んでも出ません。キュービーは起き上がりにリバーサルが無いためです。
 
@@ -2044,7 +2044,7 @@ Hit     SP   .......P.......   0t
 - 文書更新：2026-12-24。エミュレーター上での手順の確認は含みません。
 - 比較対象のフォーク元：[`fc2`、92980a5](https://github.com/NBeing/VSAV_Training/tree/92980a561a10f81fdaf7c8e8b4e4b956bd1316c6)。最速入力の制約と既存トレーナーは[元のmenu.lua](https://github.com/NBeing/VSAV_Training/blob/92980a561a10f81fdaf7c8e8b4e4b956bd1316c6/scripts/menu.lua)、入力列の処理は[元のcontroller.lua](https://github.com/NBeing/VSAV_Training/blob/92980a561a10f81fdaf7c8e8b4e4b956bd1316c6/scripts/controller.lua)と照合。
 - 比較はソースに基づく機能・制御方式の確認。両版の実機比較および上記の永久コンボ定義の実行は本書作成時には未実施。永久コンボの例は開発者から提供された用途説明に基づく。
-- 対象：v11.7.41。項目名は2026-12-24に、本書に出てくる名前が対象版のスクリプトにあることを照合。最初の確認：[351e310（v11.7.16）](https://github.com/vampiresavior001/VSAV_Training/tree/351e31034a3e4eb067e60c4f74f17ec59277ca20)。
+- 対象：v11.7.42。項目名は2026-12-26に、本書に出てくる名前が対象版のスクリプトにあることを照合。最初の確認：[351e310（v11.7.16）](https://github.com/vampiresavior001/VSAV_Training/tree/351e31034a3e4eb067e60c4f74f17ec59277ca20)。
 - [README](../README.ja.md)／[日本語リリースノート](RELEASE_NOTES.ja.md)。
 - メニュー・設定：[menu.lua](../scripts/menu.lua)、[config.lua](../scripts/config.lua)。
 - 基本操作：[controller.lua](../scripts/controller.lua)、[position.lua](../scripts/position.lua)。
