@@ -1,4 +1,4 @@
-# Opens a native Windows file dialog and does the copy itself, for the Action
+﻿# Opens a native Windows file dialog and does the copy itself, for the Action
 # Pattern Library's Export and Import.
 #
 #   powershell -NoProfile -STA -ExecutionPolicy Bypass -File pattern_file.ps1 save stage.json action_patterns_request.txt
@@ -27,12 +27,18 @@
 #   <bytes copied>
 #   <the folder of the chosen file, empty for CANCELLED / ERROR>
 #   VSAV_PATTERN_END
+#
+# UTF-8 WITH A BOM, and it has to stay: without one PowerShell 5.1 reads this file
+# in the machine's own code page and the Japanese below comes out as something else.
 
 param(
   [Parameter(Mandatory = $true)][ValidateSet('save', 'open')][string]$Mode,
   [Parameter(Mandatory = $true)][string]$Payload,
   # The file that holds the three values below, one per line.
-  [Parameter(Mandatory = $true)][string]$Request
+  [Parameter(Mandatory = $true)][string]$Request,
+  # The menu is in Japanese (Display > Language), and so is this window's title.
+  # Its buttons are in the language of Windows either way.
+  [switch]$Ja
 )
 
 $ErrorActionPreference = 'Stop'
@@ -113,8 +119,13 @@ public static class VsavTopmost {
     $d.CheckFileExists = $true
   }
 
-  $d.Title = 'VSAV Training - Action Patterns - ' + $Mode
-  $d.Filter = 'Action Patterns (*.json)|*.json|All files (*.*)|*.*'
+  if ($Ja) {
+    $d.Title = 'VSAV Training - アクションパターンを' + $(if ($Mode -eq 'save') { '書き出す' } else { '読み込む' })
+    $d.Filter = 'アクションパターン (*.json)|*.json|すべてのファイル (*.*)|*.*'
+  } else {
+    $d.Title = 'VSAV Training - Action Patterns - ' + $Mode
+    $d.Filter = 'Action Patterns (*.json)|*.json|All files (*.*)|*.*'
+  }
   # Last folder the player accepted, not the process location. A directory
   # that has since been deleted makes ShowDialog fall back on its own, so no
   # existence test is needed here.

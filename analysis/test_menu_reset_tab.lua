@@ -81,11 +81,12 @@ local function reset_row(tab_name)
 end
 -- 全タブの設定を「既定ではない値」にする。他のタブを巻き込んでいないかを
 -- 見るには、他のタブも動かしておく必要がある。
+-- 言語の行だけは戻さないので別に見る ([8])。
 local function scatter()
 	local props = {}
 	for _, t in ipairs(menu) do
 		for _, e in ipairs(t.entries) do
-			if e.property_name ~= nil and e.default_value ~= nil then
+			if e.property_name ~= nil and e.default_value ~= nil and not e.keep_on_reset then
 				training_settings[e.property_name] = SENTINEL
 				props[#props + 1] = { tab = t.name, prop = e.property_name,
 				                      name = e.name, def = e.default_value }
@@ -277,6 +278,29 @@ do
 		want("隠れていても戻った",
 			training_settings[hidden.property_name], hidden.default_value)
 	end
+end
+
+print("")
+print("[8] 言語は戻さない")
+-- 日本語で使っている人がタブを初期設定に戻しても、メニューが英語にならない。
+do
+	local kept = {}
+	for _, t in ipairs(menu) do
+		for _, e in ipairs(t.entries) do
+			if e.keep_on_reset then kept[#kept + 1] = e.name end
+		end
+	end
+	want("戻さない行は言語だけ", table.concat(kept, ", "), "Language")
+	training_settings.help_language = 2
+	training_settings.display_movelist = true
+	current_popup = nil
+	wait_frames(20)
+	reset_row("Display"):right()
+	wait_frames(20)
+	current_popup.entries[1]:validate()
+	want("ほかの行は戻った", training_settings.display_movelist, false)
+	want("日本語のまま", training_settings.help_language, 2)
+	training_settings.help_language = 1
 end
 
 if fails == 0 then print("") print("全て通った") else print(fails .. " 件 NG") os.exit(1) end

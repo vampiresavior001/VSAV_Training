@@ -8,6 +8,7 @@ Newest first. Older releases are kept below.
 
 See each release for details. Features are listed by their current menu names.
 
+- **The menu in Japanese** ([v11.7.43](#v11743)): press right on `Language`, at the top of the `Display` tab, and the whole menu turns Japanese, from its rows to the editor screens
 - **Reversal Trainer** ([v11.7.40](#v11740)): see how many Ticks early or late your reversals are, against the first Tick the move can come out on. `Show Unblockable` tells you when an attack hit unblockably (every character since [v11.7.41](#v11741))
 - **After Hit Guard and First Guard Only** ([v11.7.32](#v11732)): have the dummy block only after the first hit, or only the first hit, to check whether a combo really connects. `Show Blocking Direction` shows the direction a player blocked in, over their head
 - **Quick Recording and state save/restore** ([v11.7.28](#v11728)): record with `P1 Coin` and play it back at once, and retry the same situation with `Volume Up`. Opening the menu pauses the game
@@ -16,6 +17,52 @@ See each release for details. Features are listed by their current menu names.
 - **GC Stats** ([v11.7.20](#v11720)): GC success rate and input time, tracked separately for the 1P and 2P sides
 - **Random Start Wait and Random Delay** ([v11.7.21](#v11721)–[v11.7.21.2](#v117212)): vary when the dummy starts its offense and presses its button
 - **Auto Mash and Mash Meter** ([v11.7.27](#v11727)–[v11.7.29](#v11729)): have the dummy mash during grabs and certain hit reactions, with the remaining count shown overhead
+
+---
+
+## v11.7.43
+
+**Affected:** players who want the menu in Japanese (if you stay in English, only a new `Language` row on the `Display` tab and small changes to the help)  
+**Settings change:** none (for the menu in Japanese, press right on `Display > Language`)
+
+The whole menu can now be shown in Japanese: its rows and help, and the Action
+Steps and Action Patterns screens too. It starts in English.
+
+### New: the menu in Japanese (Display > Language)
+
+- `Language` is a new row at the top of the `Display` tab. Press right on it and
+  the whole menu turns Japanese at once; press left to return to English
+- This covers the tabs, rows, values, help, the controls at the bottom of the
+  screen, warnings, confirmation boxes, the Action Steps and Action Patterns
+  screens, the Recording Wizard and the move names. The windows for naming a
+  pattern and for choosing a file are in Japanese as well
+- Readouts during practice (such as `PB Count`), FBNeo's short messages, button
+  names and the names you give your patterns stay in English
+- The English name of the selected row appears in small text above its help, to
+  match it with English videos and guides
+- Japanese text is larger, so 13 rows fit on a screen instead of 16, and 10
+  instead of 12 in the Action Steps and Action Patterns screens. Move the cursor
+  to reach the rest
+- The choice is saved for the next start. `Reset This Tab` on the `Display` tab
+  does not change it
+- Verified in-game (automated inputs): every row the seven tabs show on default
+  settings, the Action Steps and Action Patterns screens, the Recording Wizard
+  and the confirmation boxes appear in Japanese, and the language is still set
+  after a restart. That every character's move names have a Japanese name was
+  checked by automated tests outside the game
+
+### Fix: the help text of Pit of Blame
+
+- The help for `Dummy > Pit of Blame` had the situation wrong. The move is used
+  while Anakaris is down, not while the opponent is, to swallow the opponent's
+  follow-up hit. Only the text changed; the dummy does the same as before
+
+### Manual
+
+- The Japanese manual and README now use the names on the Japanese menu, with
+  pictures of the Japanese screens. The Japanese manual also has a table of the
+  row names in both languages
+- The English manual explains `Language`
 
 ---
 

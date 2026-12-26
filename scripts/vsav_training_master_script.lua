@@ -148,6 +148,11 @@ local gameFreezeModule   = require "./scripts/gameFreeze"
 -- controller and actionSequenceRunner require it too; required here so it is
 -- loaded at start-up whatever loads first.
 local inputOrientationModule = require "./scripts/inputOrientation"
+-- The menu in Japanese (Display > Language): its lines, its help texts, and the
+-- drawing of either. menu.lua reaches the three through globals.
+local menuJaModule       = require "./scripts/menuJa"
+local helpJaModule       = require "./scripts/helpJa"
+local jaTextModule       = require "./scripts/jaText"
 
 -- this module provides clocks and game data from memory
 -- data and clock signals are provided every tick
@@ -784,6 +789,9 @@ emu.registerbefore(function()
 	globals.trainingState = trainingStateModule
 	globals.shadowGuide = shadowGuideModule
 	globals.hitboxes = cps2HitboxModule
+	globals.menuJa = menuJaModule
+	globals.helpJa = helpJaModule
+	globals.jaText = jaTextModule
 
 	if globals.options.display_pb_stats == false then
 		globals.total_pb_attempt_counter = {}

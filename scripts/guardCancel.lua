@@ -214,7 +214,7 @@ end
 
 -- FEATURE: Anakaris's Pit of Blame ("咎めの穴") is selected like any other
 -- Character Specific Reversal, but it is not a reversal - it is used during
--- the opponent's knockdown to swallow a follow-up hit. The ordinary reversal
+-- his own knockdown to swallow a follow-up hit. The ordinary reversal
 -- window only opens near wake-up, far too late, so without a trigger of its
 -- own the move could be picked from the menu and never come out.
 --
@@ -7064,7 +7064,7 @@ local function service_held_reversal()
 				-- The Character Specific route is the original: pick the move
 				-- there and it comes out here. The Pit of Blame row on the
 				-- Dummy tab is the second, and it does not care what the guard
-				-- action is - the move is used while the opponent is down, so
+				-- action is - the move is used while Anakaris is down, so
 				-- tying it to a reversal setting meant giving that setting up.
 				--
 				-- Its own strength, too. The Character Specific route reads the

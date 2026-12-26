@@ -224,6 +224,8 @@ local default_training_settings = {
   -- tool has always shipped with.
   show_damage_calc = false,
   show_gc_trainer = true,
+  -- The menu and its help: 1 English, 2 Japanese (Display > Language).
+  help_language = 1,
   -- Measured Action Step waits, on the Trainer tab. Off: it is a readout
   -- for building a list, not something to train under.
   display_step_wait_ticks = false,

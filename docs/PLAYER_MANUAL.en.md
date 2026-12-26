@@ -6,7 +6,7 @@ This guide explains how to use VSAV_Training, a Vampire Savior training mode for
 
 This guide uses **PB (Push Block)**, matching the English UI. Menu options are shown by their on-screen names, such as `Show PB Counter`.
 
-For **v11.7.42 / Fightcade 2's FBNeo / Japanese `vsavj` (970519 Japan)**. Installation instructions are for Windows. Unless stated otherwise, you control P1 and the dummy is P2.
+For **v11.7.43 / Fightcade 2's FBNeo / Japanese `vsavj` (970519 Japan)**. Installation instructions are for Windows. Unless stated otherwise, you control P1 and the dummy is P2.
 
 [New here? Start with installation](#02-install) · [Practice defense: PB / GC](#sasquatch-pb-tutorial) · [Test offense: wake-up pressure](#wakeup-pressure-drill) · [Scope and verification](#verification-scope)
 
@@ -265,13 +265,13 @@ Start the copied training installation. Before proceeding, confirm that `Disable
 
 LP/MP/HP mean light/medium/heavy punch; LK/MK/HK mean light/medium/heavy kick.
 
-Items are listed in one column, with the help text for the selected item on the right. On a tab with more items than fit, the list scrolls with the cursor; the bar beside it shows which part you are looking at.
+Items are listed in one column, with the help text for the selected item on the right. `Display > Language`, the first row of that tab, switches the whole menu to Japanese. To return to English, press left on the same row, shown there as `言語（Language）`. On a tab with more items than fit, the list scrolls with the cursor; the bar beside it shows which part you are looking at.
 
 Moving beyond either end of a list also returns to the tab selection. Holding up or down stops there; let go and press again to move back into the list. On `Dummy > Position`, HP does something else: it reapplies the arrangement and closes the menu. MP has different meanings in different screens: it toggles a pattern's selection in Action Patterns and restarts recording from the recording confirmation screen. Follow the on-screen control guide.
 
 An indented row is a setting of the nearest less-indented row above it, its parent. Most such rows appear or disappear with the parent's value (for example, `Frame Meter = yes` displays three additional settings indented beneath it).
 
-`Reset This Tab` on `Display`, `Trainer` and `Analysis` resets all settings on that tab. A confirmation dialog opens with `Cancel` selected. This also resets any child settings hidden because their parent setting is OFF.
+`Reset This Tab` on `Display`, `Trainer` and `Analysis` resets all settings on that tab. A confirmation dialog opens with `Cancel` selected. This also resets any child settings hidden because their parent setting is OFF. `Language` is left as it is.
 
 <a id="menu-pause"></a>
 **While the menu is open during a match, the game is paused.** Characters, projectiles, the round timer and stun do not advance; closing the menu resumes game processing. The music keeps playing.
@@ -1892,6 +1892,7 @@ Enable only the readouts you need under `Display`.
 
 | Option | Purpose |
 |---|---|
+| `Language` | The language of the menu: `English` (default) or `Japanese`. It changes the option names and values, the help texts, the button hints at the bottom, the warnings, the Action Steps and Action Patterns screens, the Recording Wizard, and the windows for pattern names and files. The readouts shown during practice stay in English. `Reset This Tab` leaves it as it is |
 | `HUD (Life / Meter)` | Life, meter and related readouts |
 | `Show Tech Hit Mash` | Under the characters while the push block window is open: the Ticks left (Timer) and the presses counted (Mash). The same values as `Show PB Counter`, without the history. Requires the HUD |
 | `Show Character Specific` | Two character-specific readouts: the projectile Anakaris has swallowed, and the command input for Aulbath's Direct Scissors. Requires the HUD |
@@ -2044,10 +2045,10 @@ For reports, include version, P1/P2 characters, which character is on each side,
 
 > This manual was checked against the target version's source code and release notes. The procedures in it were not run through in an emulator as a whole. What was confirmed in the game is noted in each release-notes entry. Example drills do not guarantee success with every character or setup.
 
-- Documentation updated: 2026-12-24. This does not include running the procedures in an emulator.
+- Documentation updated: 2026-12-26. This does not include running the procedures in an emulator.
 - Upstream comparison: [`fc2`, 92980a5](https://github.com/NBeing/VSAV_Training/tree/92980a561a10f81fdaf7c8e8b4e4b956bd1316c6). Earliest-input limitations and existing trainers were checked in [upstream menu.lua](https://github.com/NBeing/VSAV_Training/blob/92980a561a10f81fdaf7c8e8b4e4b956bd1316c6/scripts/menu.lua), and input delivery in [upstream controller.lua](https://github.com/NBeing/VSAV_Training/blob/92980a561a10f81fdaf7c8e8b4e4b956bd1316c6/scripts/controller.lua).
 - The comparison covers source-level features and control methods. An emulator A/B comparison and execution of the infinite-combo definitions were not performed while preparing this manual. The infinite-combo examples reflect use cases supplied by the developer.
-- Fork version: v11.7.42. On 2026-12-26 the labels used in this manual were checked against the target version's scripts. First checked at [351e310 (v11.7.16)](https://github.com/vampiresavior001/VSAV_Training/tree/351e31034a3e4eb067e60c4f74f17ec59277ca20).
+- Fork version: v11.7.43. On 2026-12-26 the labels used in this manual were checked against the target version's scripts. First checked at [351e310 (v11.7.16)](https://github.com/vampiresavior001/VSAV_Training/tree/351e31034a3e4eb067e60c4f74f17ec59277ca20).
 - [English README](../README.md) / [English release notes](RELEASE_NOTES.md).
 - Menus/settings: [menu.lua](../scripts/menu.lua), [config.lua](../scripts/config.lua).
 - Controls: [controller.lua](../scripts/controller.lua), [position.lua](../scripts/position.lua).

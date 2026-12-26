@@ -18,7 +18,7 @@ New users can start immediately with the included Sasquatch PB and GC drill.
 
 **[Download the latest release](https://github.com/vampiresavior001/VSAV_Training/releases/latest)** · [Installation](#windows-installation) · [First drill](#first-pb-drill) · [English manual](docs/PLAYER_MANUAL.en.md) · [Discord](https://discord.gg/5fwSewN33p)
 
-This fork extends [VSAV_Training's fc2 branch](https://github.com/NBeing/VSAV_Training/tree/fc2). This README covers **v11.7.42**.
+This fork extends [VSAV_Training's fc2 branch](https://github.com/NBeing/VSAV_Training/tree/fc2). This README covers **v11.7.43**.
 
 ## What this training mode does
 
@@ -160,6 +160,8 @@ When reporting a problem, include the version, P1/P2 characters, which character
 This project is based on [VSAV_Training's fc2 branch](https://github.com/NBeing/VSAV_Training/tree/fc2). The original already includes recording, reversal settings, a PB counter and a GC-window display. This tool builds on them with more precise action reproduction and more detailed feedback; see the [feature comparison](docs/PLAYER_MANUAL.en.md#fork-comparison). Thanks to the creators and contributors of the original training mode and its scripts, and to the VSAV community.
 
 The Frame Meter comes from tirsod's [VSAV_FrameMeter](https://github.com/tirsod/VSAV_FrameMeter).
+
+The Japanese menu is drawn with glyphs from M+ BITMAP FONTS by the M+ FONTS PROJECT.
 
 Reverse engineering of the game (disassembling the ROM) was guided by VMP_MBD's [CPS2 research notes](https://publish.obsidian.md/mbd/Projects/CPS2/CPS2+Projects), which include notes on Vampire Savior. The earliest-possible reversals and this tool's other improvements grew out of analysis that started from these notes. Many thanks. Tick Data counts frames the same way as the [Darkstalkers Frame Data](http://darkstalkers.web.fc2.com/savior/savior.html) tables.
 

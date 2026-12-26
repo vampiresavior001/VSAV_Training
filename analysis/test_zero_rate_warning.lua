@@ -160,7 +160,7 @@ want("理由も出さない", warning_on(tech), nil)
 print("[5] 実際の描画 - メニューの凡例の行から呼んでいる")
 local src = io.open("menu.lua"):read("*a")
 want("凡例の後で draw_entry_warning を呼ぶ",
-	src:find("draw_entry_warning(_selected_entry, _layout.right - 10, _layout.bottom - 8)", 1, true) ~= nil, true)
+	src:find("draw_entry_warning(_selected_entry, _layout.right - 10, _layout.legend_y)", 1, true) ~= nil, true)
 
 print(fails == 0 and "\n全て通った" or ("\n" .. fails .. " 件 NG"))
 os.exit(fails == 0 and 0 or 1)

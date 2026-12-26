@@ -48,6 +48,14 @@
 -- action cannot renumber anything.
 local M = {}
 
+-- EVERY LINE PASSES menuJa.lua WHILE THE MENU IS IN JAPANESE (menu_ja, menu.lua).
+-- What the player typed does not: draw_as_typed.
+local function draw_as_typed(...) return gui.text(...) end
+local gui = setmetatable({ text = function(...)
+	local ja = menu_ja ~= nil and menu_ja() or nil
+	return (ja or gui).text(...)
+end }, { __index = function(_, k) return gui[k] end })
+
 local MAX_STEPS = 4096
 
 -- Wait is one field with one magic value: this means "when the dummy can act"
@@ -1492,6 +1500,9 @@ local function write_request(values)
 	return true
 end
 
+-- The window in the menu's language. One of two words, never a value.
+local function in_japanese() return menu_ja ~= nil and menu_ja() ~= nil and " -Ja" or "" end
+
 -- Replaced wholesale by the offline tests, which must never spawn a process.
 function M.prompt_name(current)
 	if io.popen == nil then return nil end
@@ -1502,7 +1513,7 @@ function M.prompt_name(current)
 	-- with no way to say why. That cost a whole probe run in 2026-09-16.
 	if not write_request({ clean_name(current, NAME_MAX) }) then return nil end
 	local cmd = 'powershell -NoProfile -STA -ExecutionPolicy Bypass -File "'
-		.. ps1 .. '" "' .. DIALOG_REQUEST .. '" ' .. NAME_MAX .. ' 2>&1'
+		.. ps1 .. '" "' .. DIALOG_REQUEST .. '" ' .. NAME_MAX .. in_japanese() .. ' 2>&1'
 	local f = io.popen(cmd, "r")
 	if f == nil then os.remove(DIALOG_REQUEST) return nil end
 	local ok, out = pcall(function() return f:read("*a") end)
@@ -1676,7 +1687,7 @@ function M.transfer_file(mode, who, suggest, remember)
 	-- 2>&1, or PowerShell's errors go to stderr and Lua sees only the banner.
 	local cmd = 'powershell -NoProfile -STA -ExecutionPolicy Bypass -File "'
 		.. ps1 .. '" ' .. mode .. ' "' .. PATTERN_STAGE .. '" "'
-		.. DIALOG_REQUEST .. '" 2>&1'
+		.. DIALOG_REQUEST .. '"' .. in_japanese() .. ' 2>&1'
 	local f = io.popen(cmd, "r")
 	if f == nil then
 		os.remove(DIALOG_REQUEST)
@@ -2933,42 +2944,54 @@ local function crumb_of(f)
 	return f.crumb
 end
 
--- The trigger leads, so Counter and Guard need no new string here when they
--- arrive. Exposed so a test can read a heading without drawing a screen.
 -- THE HEADING NAMES WHAT IS ON SCREEN, NOT HOW THE PLAYER GOT THERE.
 --
 -- Crumbs are counted from the editor's own root when there is one above the
 -- library, so opening Edit switches to "... ACTION STEPS: Name" instead of
 -- growing a trail. Measured: the full trail reaches 105 characters = 453px and
 -- runs off a 360px panel (design_action_pattern_library.md).
-function M.title()
+--
+-- Its parts, for either language to put together: what, who, crumbs, and the
+-- number and the name of the pattern when one is open.
+local function place()
 	-- Which frame is the library item, and where the editor's own heading
 	-- starts. A root above the item means the steps are open, and then the
 	-- heading is the steps editor's - the trail is replaced, not grown.
-	local pat_at, base, head = nil, 1, " ACTION STEPS: "
+	local pat_at, base, what = nil, 1, "ACTION STEPS"
 	if stack[1] ~= nil and stack[1].type == "patterns" then
-		head = " ACTION PATTERNS: "
+		what = "ACTION PATTERNS"
 		for i = 1, #stack do
 			if stack[i].type == "pattern" then pat_at = i end
-			if stack[i].type == "root" then base, head = i, " ACTION STEPS: " end
+			if stack[i].type == "root" then base, what = i, "ACTION STEPS" end
 		end
 	end
-	local t = string.upper(trigger) .. head .. cid_name()
-	local tail = ""
+	local at = { what = what, who = cid_name(), crumbs = {} }
 	for i = math.max(base, (pat_at or 0) + 1), #stack do
-		local c = crumb_of(stack[i])
-		if c ~= nil then tail = tail .. "  >  " .. c end
+		at.crumbs[#at.crumbs + 1] = crumb_of(stack[i])
 	end
 	if pat_at ~= nil then
-		t = t .. "  >  " .. string.format("%02d", stack[pat_at].index)
+		local it = pattern_items()[stack[pat_at].index]
+		at.number, at.name = string.format("%02d", stack[pat_at].index), it and it.name or nil
+	end
+	return at
+end
+
+-- The trigger leads, so Counter and Guard need no new string here when they
+-- arrive. Exposed so a test can read a heading without drawing a screen.
+function M.title()
+	local at = place()
+	local t = string.upper(trigger) .. " " .. at.what .. ": " .. at.who
+	local tail = ""
+	for _, c in ipairs(at.crumbs) do tail = tail .. "  >  " .. c end
+	if at.number ~= nil then
+		t = t .. "  >  " .. at.number
 		-- THE NAME, WHILE THERE IS ROOM FOR IT.
 		--
 		-- Without it the steps editor said nothing about WHICH pattern was open
 		-- (user, 2026-09-20). It goes in FRONT of the crumbs and gives way to
 		-- them: they say where you are now and must not be cut, while the
 		-- number identifies the pattern on its own whatever happens to the name.
-		local it = pattern_items()[stack[pat_at].index]
-		local nm = it and it.name or nil
+		local nm = at.name
 		if nm ~= nil and nm ~= "" then
 			local room = TITLE_COLS - #t - #tail - 2
 			if room > 0 then
@@ -2979,18 +3002,8 @@ function M.title()
 	return t .. tail
 end
 
-function M.guiRegister()
-	if not active then return end
-	local s = top()
-	if s == nil then return end
-	local items = build(s)
-	clamp(s, items)
-
-	-- Same frame as the menu panel, which this replaces in place - menu_layout
-	-- in menu.lua. A different edge here would make the frame jump on the way
-	-- in and out; test_menu_layout.lua holds the two equal.
-	gui.box(6, 15, 378, 207, panel_fill_color, panel_outline_color)
-
+-- The heading and the rows.
+local function draw_list(s, items)
 	gui.text(33, 21, M.title(), text_selected_color, text_default_border_color)
 
 	-- THE DOORS LINE UP IN A COLUMN.
@@ -3035,11 +3048,58 @@ function M.guiRegister()
 		shown = shown + 1
 		i = i + 1
 	end
+end
 
-	local cur = items[s.cursor]
-	local note = cur and (cur.note or HELP[cur.kind or ""]) or nil
-	if note then gui.text(33, 168, note, text_disabled_color, text_default_border_color) end
+-- THE SAME IN JAPANESE. A line there is twelve dots high, so ten rows and not
+-- twelve, and its characters have two widths, so the columns are measured in dots:
+-- which step, when, what, and the mark of a row that opens something. As above,
+-- across the whole list. One that does not fit is told in fewer words.
+local JA_X, JA_ROWS, JA_WIDTH = 36, 10, 334
+local function draw_list_ja(ja, s, items)
+	local put, border = globals.jaText.put, text_default_border_color
+	put(22, 19, ja.title(place(), 352), text_selected_color, border)
 
+	local rows, wide, gap, door
+	for _, short in ipairs({ false, true }) do
+		rows, wide, gap, door = {}, { 0, 0 }, short and 5 or 10, 0
+		for n, it in ipairs(items) do
+			local row = ja.cells(it.label, it.kind, s.type == "actions" and s.crumb or nil, short)
+			for c = 1, #row - 1 do wide[c] = math.max(wide[c], row.width[c]) end
+			rows[n] = row
+		end
+		for n, it in ipairs(items) do
+			local row, w = rows[n], 0
+			for c = 1, #row do w = w + (c < #row and wide[c] + gap or row.width[c]) end
+			if it.child then door = math.max(door, w + gap) end
+		end
+		if door <= JA_WIDTH then break end
+	end
+
+	local first = #items > JA_ROWS and math.max(1, math.min(s.cursor - 4, #items - JA_ROWS + 1)) or 1
+	local y = 34
+	for n = first, math.min(#items, first + JA_ROWS - 1) do
+		local it, row = items[n], rows[n]
+		local selected = n == s.cursor and not it.plain
+		local colour = selected and text_selected_color or text_default_color
+		if it.gap_before then y = y + 4 end
+		if selected then put(JA_X - 12, y, ">", colour, border) end
+		if it.plain then
+			gui.text(JA_X, y, it.label, colour, border)
+		elseif it.kind == "pattern" then
+			draw_as_typed(JA_X, y + 2, it.label, colour, border)
+		else
+			local x = JA_X
+			for c = 1, #row do
+				put(x, y, row[c], colour, border)
+				if c < #row then x = x + wide[c] + gap end
+			end
+		end
+		if it.child then put(JA_X + door, y, ">", colour, border) end
+		y = y + 12
+	end
+end
+
+local function legend_of(s, cur)
 	local help = "Up/Down: Select   Right or LP: Enter   Left: Back"
 	if s.type == "root" and cur ~= nil and cur.kind == "step" and #draft.steps > 1 then
 		-- Named only where MP does something, as on the pattern list.
@@ -3065,7 +3125,35 @@ function M.guiRegister()
 		-- Enter is wrong for a row with two values and no screen behind it.
 		help = "Up/Down: Select   Right or LP: Toggle   Left: Back"
 	end
-	gui.text(33, 181, help, text_disabled_color, text_default_border_color)
+	return help
+end
+
+function M.guiRegister()
+	if not active then return end
+	local s = top()
+	if s == nil then return end
+	local items = build(s)
+	clamp(s, items)
+
+	-- Same frame as the menu panel, which this replaces in place - menu_layout
+	-- in menu.lua. A different edge here would make the frame jump on the way
+	-- in and out; test_menu_layout.lua holds the two equal.
+	gui.box(6, 15, 378, 207, panel_fill_color, panel_outline_color)
+
+	-- Three lines under the rows: what the row does, the keys, the warning.
+	local x, y = 33, 168
+	local ja = menu_ja ~= nil and menu_ja() or nil
+	if ja ~= nil then
+		draw_list_ja(ja, s, items)
+		x, y = 24, 169
+	else
+		draw_list(s, items)
+	end
+
+	local cur = items[s.cursor]
+	local note = cur and (cur.note or HELP[cur.kind or ""]) or nil
+	if note then gui.text(x, y, note, text_disabled_color, text_default_border_color) end
+	gui.text(x, y + 13, legend_of(s, cur), text_disabled_color, text_default_border_color)
 
 	-- A LIST THAT CANNOT RUN SAYS SO (user, 2026-09-26).
 	--
@@ -3075,7 +3163,7 @@ function M.guiRegister()
 	-- roll. training_settings is what globals.options is, and the
 	-- only thing this file already reads. Below the legend, the one free line.
 	if training_settings ~= nil and training_settings.gc_freq == 1 then
-		gui.text(33, 194,
+		gui.text(x, y + 26,
 			"Random Guard Action % is 0%, so this never runs (Dummy tab).",
 			"#FF7F00", text_default_border_color)
 	end

@@ -220,7 +220,9 @@ for _, tab in ipairs(menu) do
 			for _, v in ipairs(values(e)) do
 				if e.property_name ~= nil then training_settings[e.property_name] = v end
 				local d = e:description()
-				if not seen[d] then
+				-- The row that sets the language says it in Japanese too, and is drawn by
+				-- jaText.lua: test_help_ja.lua measures that one.
+				if not seen[d] and not d:find("[\128-\255]") then
 					seen[d] = true
 					checked = checked + 1
 					local out = lines_of(menu_help_text(d))

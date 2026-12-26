@@ -8,6 +8,8 @@
 --          values arrive in the file, one per line, and the file is removed;
 --   [3][4] on Windows, the REAL .ps1 files read them back unchanged. Only the
 --          line that would open the window is replaced, in a copy.
+--   [5]    with the menu in Japanese the windows are too: one constant word more
+--          on the command line, and the letters come through whole.
 --
 -- Run from scripts/ - the dofile below is relative.
 -- Needs Windows: the .ps1 helpers are really run.
@@ -139,6 +141,33 @@ else
      "ERROR: D:\\|x.json")
   eq("% の入ったフォルダー", E.transfer_file("save","Morrigan",nil,"D:\\%OS%\\"),
      "ERROR: D:\\%OS%\\|vsav_action_patterns(Morrigan).json")
+
+  print("[5] メニューが日本語なら、窓も日本語")
+  -- The expected words from code points as well: a .ps1 that lost its BOM would
+  -- have the same wrong letters on both sides otherwise.
+  local function ps(points)
+    return "(-join [char[]]("..points.."))"
+  end
+  local NAME=ps("0x30D1,0x30BF,0x30FC,0x30F3,0x306E,0x540D,0x524D") -- the name of the pattern
+  local CANCEL=ps("0x30AD,0x30E3,0x30F3,0x30BB,0x30EB")
+  local TITLE=ps("0x30D1,0x30BF,0x30FC,0x30F3,0x3092") -- pattern, and the particle after it
+  local LETTERS=ps("0x0036,0x0036,0x6587,0x5B57") -- 66 letters
+  local name_window="$box.Text = 'title ' + $f.Text.EndsWith("..NAME..") + ' limit ' + $lab.Text.Contains("..LETTERS
+    ..") + ' cancel ' + ($no.Text -ceq "..CANCEL.."); $answer = [System.Windows.Forms.DialogResult]::OK"
+  local file_window="throw ('title ' + $d.Title.Contains("..TITLE.."))"
+  through("name_prompt.ps1", "$answer = $f.ShowDialog()", name_window)
+  eq("英語のとき、名前の窓", E.prompt_name("x"), "title False limit False cancel False")
+  through("pattern_file.ps1", "$result = $d.ShowDialog($owner)", file_window)
+  eq("英語のとき、ファイルの窓", E.transfer_file("open","Morrigan"), "ERROR: title False")
+  menu_ja=function() return {} end
+  through("name_prompt.ps1", "$answer = $f.ShowDialog()", name_window)
+  eq("名前の窓", E.prompt_name("x"), "title True limit True cancel True")
+  through("pattern_file.ps1", "$result = $d.ShowDialog($owner)", file_window)
+  eq("ファイルの窓", E.transfer_file("open","Morrigan"), "ERROR: title True")
+  io.popen=fake_popen
+  E.transfer_file("save","Morrigan","a.json","C:\\x")
+  eq("コマンド行は決まった 1 語が増えるだけ", cmd, (base:gsub(" 2>&1", " -Ja 2>&1")))
+  menu_ja=nil
   os.remove(COPY)
 end
 io.popen=real_popen

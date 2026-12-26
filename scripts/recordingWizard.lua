@@ -21,6 +21,12 @@
 -- Slot entries show when each slot was recorded, read from the .mis header.
 -- Frame counts would need a segment parse and are cosmetic.
 
+-- Every line passes menuJa.lua while the menu is in Japanese (menu_ja, menu.lua).
+local gui = setmetatable({ text = function(...)
+	local ja = menu_ja ~= nil and menu_ja() or nil
+	return (ja or gui).text(...)
+end }, { __index = function(_, k) return gui[k] end })
+
 -- Recording ends after this many frames of the dummy standing free with
 -- nothing held. Counting only free frames matters: a long move leaves the
 -- pad neutral while the character is still committed, and counting those
@@ -508,8 +514,10 @@ end
 -- Striking it twice a pixel apart thickens every stroke, which is what reads
 -- as "bigger" at this resolution, and a second pass one pixel down squares
 -- off the letterforms without smearing them.
+-- Not in Japanese: the strokes of a kanji would run together.
 local function heading(x, y, text, color)
 	gui.text(x, y, text, color)
+	if menu_ja ~= nil and menu_ja() ~= nil then return end
 	gui.text(x + 1, y, text, color)
 	gui.text(x, y + 1, text, color)
 end

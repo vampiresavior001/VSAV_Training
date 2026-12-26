@@ -1,4 +1,4 @@
-# Asks for one line of text and prints it back. Used by the Action Pattern
+﻿# Asks for one line of text and prints it back. Used by the Action Pattern
 # Library, which has no way to type a name from inside FBNeo.
 #
 #   powershell -NoProfile -STA -ExecutionPolicy Bypass -File name_prompt.ps1 action_patterns_request.txt 66
@@ -20,11 +20,16 @@
 #   OK | CANCELLED | ERROR: <message>
 #   <the text>
 #   VSAV_NAME_END
+#
+# UTF-8 WITH A BOM, and it has to stay: without one PowerShell 5.1 reads this file
+# in the machine's own code page and the Japanese below comes out as something else.
 
 param(
   # The file that holds the current name.
   [Parameter(Mandatory = $true)][string]$Request,
-  [int]$Max = 66
+  [int]$Max = 66,
+  # The menu is in Japanese (Display > Language), and so is this window.
+  [switch]$Ja
 )
 
 $ErrorActionPreference = 'Stop'
@@ -62,7 +67,7 @@ public static class VsavTopmost {
 '@
 
   $f = New-Object System.Windows.Forms.Form
-  $f.Text = 'VSAV Training - Pattern Name'
+  $f.Text = if ($Ja) { 'VSAV Training - パターンの名前' } else { 'VSAV Training - Pattern Name' }
   # TopMost, or this opens BEHIND a full-screen emulator - which is
   # indistinguishable from a hang, because the process is blocked on a window
   # nobody can see. Same problem the file dialog had.
@@ -74,7 +79,8 @@ public static class VsavTopmost {
   $f.ClientSize = New-Object System.Drawing.Size(470, 116)
 
   $lab = New-Object System.Windows.Forms.Label
-  $lab.Text = "Name for this pattern. ASCII only, up to $Max characters."
+  $lab.Text = if ($Ja) { "パターンの名前。半角の英数字と記号で、${Max}文字まで。" }
+    else { "Name for this pattern. ASCII only, up to $Max characters." }
   $lab.SetBounds(12, 14, 446, 20)
 
   $box = New-Object System.Windows.Forms.TextBox
@@ -88,7 +94,7 @@ public static class VsavTopmost {
   $ok.SetBounds(302, 76, 75, 26)
 
   $no = New-Object System.Windows.Forms.Button
-  $no.Text = 'Cancel'
+  $no.Text = if ($Ja) { 'キャンセル' } else { 'Cancel' }
   $no.DialogResult = [System.Windows.Forms.DialogResult]::Cancel
   $no.SetBounds(383, 76, 75, 26)
 

@@ -23,6 +23,26 @@ charMovesModule   = require "./scripts/charMoves"
 actionSequenceEditorModule = require "./scripts/actionSequenceEditor"
 actionSequenceRunnerModule = require "./scripts/actionSequenceRunner"
 positionModule    = require "./scripts/position"
+-- THE MENU IN JAPANESE (user, 2026-12-26): menuJa.lua while Display > Language says
+-- so, nil while it is in English. The step editor and the recording wizard ask here
+-- too.
+function menu_ja()
+  if training_settings ~= nil and training_settings.help_language == 2 and globals ~= nil then
+    return globals.menuJa
+  end
+  return nil
+end
+-- What stays English in either language goes straight to the screen. Everything else
+-- in this file that says gui.text passes menuJa.lua on its way there.
+local function draw_english(...) return gui.text(...) end
+local gui = setmetatable({
+  text = function(...) return (menu_ja() or gui).text(...) end,
+}, { __index = function(_, _k) return gui[_k] end })
+-- The dots a line takes, in the language it is drawn in.
+local function drawn_width(_text)
+  local _ja = menu_ja() ~= nil and menu_ja().of(_text) or nil
+  return _ja ~= nil and globals.jaText.width(_ja) or #_text * 4
+end
 -- A DIAGONAL IS NOT A MENU DIRECTION.
 --
 -- The four direction blocks in the menu are independent and they do different
@@ -1500,7 +1520,7 @@ function draw_entry_warning(_entry, _right, _y)
 	if _entry == nil or _entry.warning == nil then return end
 	local _w = _entry.warning()
 	if _w == nil then return end
-	gui.text(_right - #_w * 4, _y, _w, ZERO_RATE_COLOR, text_default_border_color)
+	gui.text(_right - drawn_width(_w), _y, _w, ZERO_RATE_COLOR, text_default_border_color)
 end
 
 -- SHOWN ONLY WHEN GUARD ACTION TYPE IS "Reversal - Action Steps" (0xB).
@@ -1572,7 +1592,7 @@ end
 -- number would promise something the row does not do.
 -- PIT OF BLAME IS NOT A REVERSAL, SO IT IS NOT A GUARD ACTION.
 --
--- It is used while the OPPONENT is down, to swallow a follow-up hit, and the
+-- It is used while ANAKARIS is down, to swallow a follow-up hit, and the
 -- ordinary reversal window opens far too late for that - which is why it has
 -- had a trigger of its own in guardCancel from the start. Until now the only
 -- way to reach that trigger was to pick the move in Character Specific
@@ -1590,7 +1610,7 @@ local _pit_of_blame_type = {
 }
 local pit_of_blame_item = list_menu_item("Pit of Blame", training_settings, "pit_of_blame", _pit_of_blame_type, 1, {
   "Off.",
-  "Anakaris swallows a follow-up hit while the opponent is down.\nOne kick.",
+  "While down, Anakaris swallows the opponent's follow-up hit.\nOne kick.",
   "The ES version. Two kicks.\nCosts meter, and is the one that catches more.",
   "None, Normal or ES, picked at random once per knockdown - so whether it comes\nat all is part of the guess.",
 })
@@ -1717,6 +1737,17 @@ local function indent(_level, _item)
   return _item
 end
 
+-- THE LANGUAGE OF THE MENU, first on the Display tab: nobody can be asked to look
+-- for it in the language they do not read, and its help says how in both. The
+-- setting is still called help_language, from when only the help had two.
+local function language_item()
+  local _o = list_menu_item("Language", training_settings, "help_language", { "English", "Japanese" }, 1,
+    "The language of the menu: its rows, their values and this help. What the trainers show during play stays in English.\n"
+    .. "日本語にするには、右を押してJapaneseを選ぶ。")
+  _o.keep_on_reset = true
+  return _o
+end
+
 -- A child of a child: offered only while every row above it in the chain is
 -- on, and indented one level per row. Same ~= true test as child_of.
 local function grandchild_of(_parents, _item)
@@ -1772,6 +1803,9 @@ end
 -- HIDDEN ROWS ARE RESET TOO. A row behind a parent switch still holds a
 -- value and shows it again the moment the parent comes back on, so leaving
 -- it alone would make the reset depend on what happened to be on screen.
+--
+-- THE LANGUAGE IS NOT (keep_on_reset): who asks for the tab's settings back does
+-- not ask for a menu in English. MP on its own row still resets it.
 -- COPY THE QUICK TAKE INTO A SLOT, PICKED IN A WINDOW (user, 2026-10-16: "別
 -- ウィンドウを出して決定する形がいい、いまは１しか選べない"). The row's own number
 -- reset every frame - menu = get_menu() remakes every row each drawn frame
@@ -1877,7 +1911,7 @@ local function reset_tab_item(_tab_name)
     for _, _tab in ipairs(menu) do
       if _tab.name == _tab_name then
         for _, _r in ipairs(_tab.entries) do
-          if _r.name ~= "Reset This Tab" and _r.reset ~= nil then
+          if _r.name ~= "Reset This Tab" and _r.reset ~= nil and not _r.keep_on_reset then
             _r:reset()
           end
         end
@@ -1939,7 +1973,7 @@ local function reset_tab_item(_tab_name)
     return "Puts every row on this tab back to the value it ships with. It asks first -"
         .. "\nRight, LP and MP all open the same OK / Cancel box, which lands on Cancel."
         .. "\nIn the box: Up/Down choose, Right or LP confirms, Left cancels."
-        .. "\nOnly this tab. The others are left alone."
+        .. "\nOnly this tab. The others and Language are left alone."
         .. "\nRows hidden behind another setting are reset too - they are still holding a"
         .. "\nvalue, and it comes back into view when that setting is turned on."
   end
@@ -2305,6 +2339,7 @@ return {
         -- integer_menu_item("P1 Char Palette", training_settings, "p1_char_palette", 0, 255, false, 0,0,"Scroll through these on char select to see if you like one\nMany do not look good"),
         -- integer_menu_item("P2 Char Palette", training_settings, "p2_char_palette", 0, 255, false, 0,0,"Scroll through these on char select to see if you like one\nMany do not look good"),
 
+        language_item(),
         checkbox_menu_item("HUD (Life / Meter)", training_settings, "display_hud", true, "Red and white life for both players at the top of the screen, the meter, and\nthe character specific readouts - curse, Dark Force timer, and the count left\non P2 in Aulbath's Water Jail (Bubble).\nTech hit has its own row under this one.\nThe trainers and the input bar are not part of this; they have their own rows."),
         child_of("display_hud", checkbox_menu_item("Show Tech Hit Mash", training_settings, "display_tech_hit", false, "Timer and Mash under the characters while the tech hit window is open - the\nraw $1AB and $170, straight from the game.\nShow PB Counter on the Trainer tab reads the same two bytes and draws them as a\nhistory, so this is the same information twice.\nPart of the HUD row above - it comes off with that as well.")),
         -- Moved up from below Show P2 Inputs (2026-10-04): indented, a child
@@ -2444,10 +2479,17 @@ end
 -- every value, and every help text, against these numbers.
 menu_layout = {
   left = 6, top = 15, right = 378, bottom = 207, -- actionSequenceEditor.lua draws the same frame
+  tabs_y = 21, tab_mark = 8, tab_gap = 20, -- the "< " of the tab with the cursor
   x = 16, y = 38, row_height = 10, rows = 16, cols = 51,
   bar_x = 222, bar_width = 2,
   help_x = 229, help_cols = 36, help_height = 8, help_lines = 20,
+  legend_y = 199,
 }
+-- In Japanese a line is twelve dots high, and an ASCII character five wide.
+menu_layout_ja = setmetatable({
+  tabs_y = 19, tab_mark = 10, tab_gap = 24, row_height = 12, rows = 13, legend_y = 195,
+}, { __index = menu_layout })
+local function layout() return menu_ja() ~= nil and menu_layout_ja or menu_layout end
 
 -- How many rows are scrolled off above the first one drawn. The list stands
 -- still until the cursor comes within two rows of an edge with more behind it,
@@ -2456,7 +2498,7 @@ menu_layout = {
 local MENU_ROWS_AHEAD = 2
 function menu_scrolled_to(_scrolled, _cursor, _count)
   if _cursor == nil then return 0 end
-  local _rows = menu_layout.rows
+  local _rows = layout().rows
   _scrolled = math.min(_scrolled, _cursor - MENU_ROWS_AHEAD - 1)
   _scrolled = math.max(_scrolled, _cursor + MENU_ROWS_AHEAD - _rows)
   return math.max(0, math.min(_scrolled, _count - _rows))
@@ -2494,6 +2536,27 @@ function menu_help_text(_text)
   _help_in = _text
   _help_out = table.concat(_lines, "\n"):gsub("\1", " ")
   return _help_out
+end
+
+-- IN JAPANESE, WITH WHAT THE ROW IS CALLED IN ENGLISH ABOVE IT: videos and other
+-- players use that name. A text helpJa.lua does not have stays in English. What is
+-- not ASCII goes through jaText.lua, gui.text having no glyphs for it - the row that
+-- sets the language is, in either one.
+local ENGLISH_NAME_COLOR = 0x6890B0FF
+local function draw_menu_help(_entry)
+  local _l = menu_layout
+  local _text = _entry:description()
+  if menu_ja() ~= nil then
+    if menu_ja().of(_entry.name) ~= nil then
+      draw_english(_l.help_x, _l.y - 8, _entry.name, ENGLISH_NAME_COLOR, text_default_border_color)
+    end
+    _text = globals.helpJa ~= nil and globals.helpJa.of(_text) or _text
+  end
+  if globals.jaText ~= nil and _text:find("[\128-\255]") then
+    globals.jaText.draw(_l.help_x, _l.y, _text, _l.help_cols * 4, text_disabled_color, text_default_border_color)
+  else
+    draw_english(_l.help_x, _l.y, menu_help_text(_text), text_disabled_color, text_default_border_color)
+  end
 end
 
 -- Rows scrolled off above the first one drawn. One number for every tab: the
@@ -2775,13 +2838,12 @@ menuModule = {
       end
       
           -- screen size 383,223
-          local _layout = menu_layout
+          local _layout = layout()
           local _gui_box_bg_color = MENU_STYLE.panel_fill
           local _gui_box_outline_color = MENU_STYLE.panel_outline
           gui.box(_layout.left, _layout.top, _layout.right, _layout.bottom, _gui_box_bg_color, _gui_box_outline_color)
       
           local _bar_x = _layout.left + 10
-          local _bar_y = _layout.top + 6
           local _base_offset = 0
           for i = 1, #menu do
             local _offset = 0
@@ -2792,12 +2854,12 @@ menuModule = {
               _c = text_selected_color
             elseif i == main_menu_selected_index then
               _c = text_default_color
-              _offset = 8
+              _offset = _layout.tab_mark
             else
-              _offset = 8
+              _offset = _layout.tab_mark
             end
-            gui.text(_bar_x + _offset + _base_offset, _bar_y, _t, _c, text_default_border_color)
-            _base_offset = _base_offset + (#menu[i].name + 5) * 4
+            gui.text(_bar_x + _offset + _base_offset, _layout.tabs_y, _t, _c, text_default_border_color)
+            _base_offset = _base_offset + drawn_width(menu[i].name) + _layout.tab_gap
           end
       
       
@@ -2842,11 +2904,11 @@ menuModule = {
               _legend = (_legend and _legend .. "   " or "") .. "HP: Back to tabs"
             end
             if _legend then
-              gui.text(_layout.x, _layout.bottom - 8, _legend, text_disabled_color, text_default_border_color)
+              gui.text(_layout.x, _layout.legend_y, _legend, text_disabled_color, text_default_border_color)
             end
-            draw_entry_warning(_selected_entry, _layout.right - 10, _layout.bottom - 8)
+            draw_entry_warning(_selected_entry, _layout.right - 10, _layout.legend_y)
             if _selected_entry.description then
-              gui.text(_layout.help_x, _layout.y, menu_help_text(_selected_entry:description()), text_disabled_color, text_default_border_color)
+              draw_menu_help(_selected_entry)
             end
           end
       
