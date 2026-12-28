@@ -23,11 +23,15 @@ See each release for details. Features are listed by their current menu names.
 
 ## v11.7.44
 
-**Affected:** players who have the dummy respond after guarding (with `Guard` set to `Push Block (All …)` and `Random Guard Action %` below 100%, it now responds less often, as set)  
+**Affected:** players who have the dummy respond after guarding (with `Guard` set to `Push Block (All …)` and `Random Guard Action %` below 100%, it now responds less often, as set), and players who use the Japanese menu (three names change)  
 **Settings change:** none (use `Dummy > Guards Before Action` to set how many hits the dummy guards before it responds)
 
 You can now set how many hits in a row the dummy guards before it responds.
-Three problems with the dummy's responses are fixed too.
+Three problems with the dummy's responses are fixed, and two parts of the menu
+are clearer.
+
+The zip first published as v11.7.44 has been replaced with one that includes the
+two changes below. If you downloaded it before that, please download it again.
 
 ### New: respond after a set number of guards (Dummy > Guards Before Action)
 
@@ -47,6 +51,26 @@ Three problems with the dummy's responses are fixed too.
 - Verified in-game (automated inputs): no miscounts in 637 guards and 355 hits
   across 15 dummy characters. At `3`, the response came out on the first Tick
   the dummy could act all 40 times (10 at each of the four game speeds)
+
+### Change: Push Block Type turns orange while it is None
+
+- With `Guard Action Type` set to `Push Block` or `PB Recording`, the dummy does
+  no push block while `Push Block Type` is at its default, `None`. This was easy
+  to miss, so the `Push Block Type` row is now orange in that case. With the
+  cursor on it or on `Guard Action Type`, the reason appears at the bottom of
+  the screen, as it does when `Random Guard Action %` is `0%`
+- The row is not orange while `Guard` is `Push Block (All …)`, because that
+  setting does the push block itself
+- Verified in-game (automated inputs) with `Push Block Type` at `None` and each
+  of the eight `Guard` settings other than `None`. Where the row was orange, no
+  push block came out; with `Push Block (All …)`, one came out on every guard
+
+### Change: three names in the Japanese menu
+
+- The Japanese names of `Reversal - Recording`, `Counter Attack - Recording` and
+  `PB Recording` could be read as starting a recording. They now say that a
+  recording is played. What they do has not changed, and neither have the
+  English names
 
 ### Fix: Random Guard Action % had no effect with Push Block (All …)
 
@@ -90,6 +114,8 @@ Three problems with the dummy's responses are fixed too.
   plays the recording without a push block
 - The manual now says that the dummy never responds after guarding in the air,
   whichever type you choose. This is not new
+- [4.2](PLAYER_MANUAL.en.md#dummy-guard-action) now says when the
+  `Push Block Type` row turns orange
 
 ---
 

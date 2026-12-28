@@ -1526,6 +1526,32 @@ p2_block_chance_menu_item.warn = block_rate_stops_guard
 p2_block_chance_menu_item.warning = block_rate_warning
 guard_action_frequency_menu_item.warn = action_rate_stops_action
 guard_action_frequency_menu_item.warning = action_rate_warning
+-- THE SAME FOR A PUSH BLOCK TYPE LEFT AT NONE (user, 2026-12-29).
+--
+-- Both Push Block Type rows ship at None: Push Block then does nothing at all,
+-- and PB Recording plays the recording without pushing first. Guard = Push Block
+-- (All ...) pushes by itself, whatever these rows say, so nothing is stopped
+-- there (measured 2026-12-29 with every Guard value). 0 is what older settings
+-- files hold for the second row (config.lua), and it reads as None too.
+local function push_type_stops_push()
+	local _guard, _type = training_settings.guard or 1, nil
+	if _guard >= 5 and _guard <= 7 then return false end
+	if training_settings.guard_action == 0x3 then _type = training_settings.pb_type
+	elseif training_settings.guard_action == 0xA then _type = training_settings.pb_type_rec end
+	return _type ~= nil and _type <= 1
+end
+local function push_type_warning()
+	if push_type_stops_push() then return "Push Block Type is None: no push block." end
+	return nil
+end
+pb_button_menu_item.warn = push_type_stops_push
+pb_button_menu_item.warning = push_type_warning
+pb_rev_button_menu_item.warn = push_type_stops_push
+pb_rev_button_menu_item.warning = push_type_warning
+-- On Guard Action Type: what stops all of it first, then the push block.
+local function guard_action_warning()
+	return action_rate_warning() or push_type_warning()
+end
 local function with_warning(_item, _fn)
 	_item.warning = _fn
 	return _item
@@ -2291,7 +2317,7 @@ return {
               -- the default line below, which says nothing about patterns.
               "Runs one of the patterns ticked in 'Reversal Action Patterns'.\nWith several ticked, one is picked at random each time.\nRandom Guard Action % decides whether it runs at all.",
 
-            }, "Use this to set up various counter attacks."), action_rate_warning),
+            }, "Use this to set up various counter attacks."), guard_action_warning),
             -- Everything from here to Loop Wait is opened by Guard Action Type.
             -- Pit of Blame is not: it is Anakaris's, alongside any guard action.
             indent(1, guard_action_frequency_menu_item),

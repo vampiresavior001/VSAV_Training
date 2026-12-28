@@ -326,6 +326,7 @@ do
 		press("HP")
 	end
 	dummy_tab({ guard = 2, p2_block_chance = 1 })
+	dummy_tab({ guard_action = 0xA, gc_freq = 5 })
 	dummy_tab({ guard_action = 0xB })
 	dummy_tab({ guard_action = 0xC })
 	CID = 6
@@ -341,7 +342,7 @@ do
 	for w in pairs(warnings) do said[#said + 1] = w end
 	table.sort(said)
 	want("動かないわけが下の行に出る", table.concat(said, "\n"),
-		"ガードの確率が0%：ガードしない\n反撃の確率が0%：反撃しない\n飛び道具を吸っていない：出ない")
+		"AGの押し方が「なし」：AGをしない\nガードの確率が0%：ガードしない\n反撃の確率が0%：反撃しない\n飛び道具を吸っていない：出ない")
 	want("行の英語名が説明の上に出る", names > 100, true)
 	local at = {}
 	for k in pairs(helps) do at[#at + 1] = k end

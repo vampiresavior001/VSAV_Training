@@ -10,6 +10,10 @@
 --   * 関係する行にカーソルがあると、凡例の行の右側に理由が出る
 -- 確率の行の表記は None ではなく 0% (同じレビュー)。
 --
+-- Push Block Type も同じ (本人、2026-12-29)。初期値の None のままだと、Push Block
+-- は何もせず、PB Recording は AG をせずに録画だけを再生する。Guard が Push Block
+-- (All ...) のときは、ガード側の設定で AG が出るので言わない。
+--
 -- Run from scripts/ - the reads below are relative.
 --   cd scripts && lua5.1 ../analysis/test_zero_rate_warning.lua
 package.preload["./scripts/charMoves"] = function()
@@ -152,12 +156,58 @@ for _, v in ipairs({ 2, 3, 4, 5 }) do
 	want("率 " .. v .. " では理由を出さない", warning_on(type_row), nil)
 end
 
-print("[4] 投げ抜けは警告しない - 0% は「投げを抜けない」という設定そのもの")
+print("[4] Push Block Type - None のままなら AG が出ないと言う")
+local NONE_SAID = "Push Block Type is None: no push block."
+-- 下の行の案内 (行の凡例 + "HP: Back to tabs") の右端。
+local function legend_ends(e) return menu_layout.x + #(e:legend() .. "   HP: Back to tabs") * 4 end
+training_settings.guard, training_settings.gc_freq = ALL_GUARD, 5
+for _, c in ipairs({ { 3, "Push Block Type", "pb_type", "pb_type_rec" }, { 10, "Push Block Type (PB Recording)", "pb_type_rec", "pb_type" } }) do
+	local e = row(c[2])
+	training_settings.guard_action, training_settings[c[3]], training_settings[c[4]] = c[1], 1, 2
+	want(c[2] .. ": 行が出ている", e.is_disabled(), false)
+	want("  None: 行がオレンジ", drawn(e, false).c, ORANGE)
+	want("  カーソル下は選択色", drawn(e, true).c ~= ORANGE, true)
+	local _w = warning_on(type_row)
+	want("  Guard Action Type の行で理由", _w and _w.t, NONE_SAID)
+	want("  理由はオレンジで、右寄せ", _w and (_w.c .. " " .. (_w.x + #_w.t * 4)), ORANGE .. " " .. RIGHT)
+	want("  下の行の案内と重ならない", _w ~= nil and _w.x - legend_ends(type_row) >= 8, true)
+	want("  その行でも同じ理由", warning_on(e) and warning_on(e).t, NONE_SAID)
+	for v = 2, #e.list do
+		training_settings[c[3]] = v
+		want("  " .. e.list[v] .. ": どちらも出さない", tostring(drawn(e, false).c ~= ORANGE) .. " " .. tostring(warning_on(type_row)), "true nil")
+	end
+	training_settings[c[3]] = 1
+	for g = 1, 9 do
+		training_settings.guard = g
+		local pushes = g >= 5 and g <= 7
+		want("  Guard " .. g .. (pushes and ": ガード側で AG が出るので言わない" or ": 言う"),
+			tostring(drawn(e, false).c == ORANGE) .. " " .. tostring(warning_on(type_row) ~= nil), pushes and "false false" or "true true")
+	end
+	training_settings.guard = ALL_GUARD
+	-- 0% は反撃そのものを止めているので、そちらを先に言う。
+	training_settings.gc_freq = 1
+	want("  確率も 0%: Guard Action Type の行は 0% の理由", warning_on(type_row).t, "Random Guard Action % is 0%: it never runs.")
+	want("  確率も 0%: 押し方の行は自分の理由", warning_on(e).t, NONE_SAID)
+	training_settings.gc_freq = 5
+end
+-- 範囲外の 0 は、前の版の設定ファイルに残っている (config.lua)。
+training_settings.pb_type_rec = 0
+want("前の版の 0 でも理由が出る", warning_on(type_row) and warning_on(type_row).t, NONE_SAID)
+training_settings.pb_type, training_settings.pb_type_rec = 1, 1
+for a = 1, 12 do
+	if a ~= 3 and a ~= 10 then
+		training_settings.guard_action = a
+		want("Type " .. a .. " では言わない", warning_on(type_row), nil)
+	end
+end
+want("出荷値はどちらも None", shipped.pb_type .. " " .. shipped.pb_type_rec, "1 1")
+
+print("[5] 投げ抜けは警告しない - 0% は「投げを抜けない」という設定そのもの")
 training_settings.p2_throw_tech = 1
 want("Random Throw Tech % 0% はオレンジにしない", drawn(tech, false).c ~= ORANGE, true)
 want("理由も出さない", warning_on(tech), nil)
 
-print("[5] 実際の描画 - メニューの凡例の行から呼んでいる")
+print("[6] 実際の描画 - メニューの凡例の行から呼んでいる")
 local src = io.open("menu.lua"):read("*a")
 want("凡例の後で draw_entry_warning を呼ぶ",
 	src:find("draw_entry_warning(_selected_entry, _layout.right - 10, _layout.legend_y)", 1, true) ~= nil, true)

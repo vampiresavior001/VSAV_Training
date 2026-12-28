@@ -699,7 +699,7 @@ The row is hidden for `None`, `Guard Cancel` and `Push Block`. It shares its set
 |---|---|
 | `None` | No counter action |
 | `Guard Cancel` | Inputs a GC command; choose a button and `GC Input Delay (Ticks)` |
-| `Push Block` | Enters the inputs for a push block; choose `Push Block Type` |
+| `Push Block` | Enters the inputs for a push block; choose `Push Block Type`. While that row is `None` (the default), nothing happens |
 | `Reversal - Specified` | Specifies a motion and button after blocking, being hit or waking up |
 | `Counter Attack - Specified` | Specifies an action after blocking or being hit, excluding wake-up |
 | `Reversal - Recording` | Plays a recording after blocking, being hit or waking up |
@@ -709,6 +709,8 @@ The row is hidden for `None`, `Guard Cancel` and `Push Block`. It shares its set
 | `Reversal - Action Patterns` | Selects and runs a checked saved pattern |
 | `Reversal - Char. Specific` | Activates a character-specific move through internal state changes, rather than normal command input |
 | `Counter - Char. Specific` | Legacy character-specific response with an on-screen crash warning; prefer Specified or Steps for ordinary practice |
+
+**`Push Block Type` turns orange while it is `None`.** This applies to the `Push Block Type` row of both `Push Block` and `PB Recording`. With the cursor on `Guard Action Type` or that row, the right side of the bottom line reads `Push Block Type is None: no push block.` The row does not turn orange while `Guard` is `Push Block (All …)`, because that setting does the push block itself.
 
 **The dummy never responds after guarding in the air, whichever type you choose.** Nothing comes out after it lands, either.
 
@@ -2012,7 +2014,7 @@ When resetting settings for diagnosis, move the JSON aside instead of deleting i
 | Dummy actions or readouts behave incorrectly | Whether you launched the separate training copy and selected `Video > Runahead > Disabled`. The absence of a warning does not confirm that Runahead is disabled. If a red warning appears, recheck the setting and installation, then restart |
 | Menu will not open | Whether the match has started and `Lua Hotkey 1` is assigned; do not rely on Start to open the menu |
 | Dummy will not block | Check `Random Guard %` as well as `Guard`; an orange row means it is 0%. Set it to 100% |
-| Dummy will not respond | `Random Guard Action %` (an orange row means 0%), `Guards Before Action` (above 1, no response until that many hits are guarded in a row), whether the required button is None, whether a trigger occurred ([how the dummy works](#dummy-model)), and whether a special is meant to come out right after a push block ([4.1](#dummy-guard-mode)) |
+| Dummy will not respond | `Random Guard Action %` (an orange row means 0%), `Guards Before Action` (above 1, no response until that many hits are guarded in a row), whether the required button is None, whether `Push Block Type` is None (the row is orange if it is), whether a trigger occurred ([how the dummy works](#dummy-model)), and whether a special is meant to come out right after a push block ([4.1](#dummy-guard-mode)) |
 | Response or step timing changes every time, or is never the fastest | Whether `Random Start Wait` (one setting shared by Dummy and Recording), the Specified `Random Delay` and each step's `Random Delay` are 0. For the earliest normal or special under Specified, also set `Button Wait = 0`; for Action Steps, check the Wait condition |
 | Steps will not run | `Guard Action Type`, `Random Guard Action %`, `Guards Before Action`, whether you saved, and whether this is the current dummy's list |
 | Patterns will not run | At least one `[x]`, the correct dummy character, `Random Guard Action %` above 0%, and `Guards Before Action` reached |

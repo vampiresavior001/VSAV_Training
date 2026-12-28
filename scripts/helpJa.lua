@@ -49,7 +49,7 @@ M.texts = {
     "録画のスロットを、ダミーのキャラごとに分ける。ダミーを変えると、別の5つになる。\nOFF：全キャラ共通の5つを使う。",
   -- Playback Slot: Slot 1
   ["The slot Volume Down and Play Recording play, and Reversal / Counter Attack -\nRecording uses. Use Random Recording Slot picks among the enabled ones instead.\nRecording is Coin (Quick Recording, then Copy to Slot) or the Recording Wizard,\nwhich pick their own slot."] =
-    "Volume Down、「録画を再生」、反撃の「リバーサル・録画」と「カウンター・録画」が使うスロット。\n「ランダム再生」がONなら、ONにしたスロットから選ぶ。\n録画はCoin（後で「スロットへコピー」）か「録画ウィザード」で行い、入れるスロットはそちらで選ぶ。",
+    "Volume Down、「録画を再生」、反撃の「リバーサル・録画を再生」と「カウンター・録画を再生」が使うスロット。\n「ランダム再生」がONなら、ONにしたスロットから選ぶ。\n録画はCoin（後で「スロットへコピー」）か「録画ウィザード」で行い、入れるスロットはそちらで選ぶ。",
   -- Looped Playback
   ["The playback slot will be played back when the current recording ends.\nThis works with random playback slots enabled below\nas well as with guard actions"] =
     "再生が終わるたびに、もう一度再生する。\n下の「ランダム再生」や、反撃での再生とも一緒に使える。",

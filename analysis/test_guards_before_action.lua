@@ -144,7 +144,7 @@ for _, a in ipairs({ { 2, "ガードキャンセル" }, { 3, "AG" }, { 4, "リ�
 end
 -- The takes, in a string: $164 goes back to 0 at every hit of it, which is what
 -- Counter Attack - Recording listens for, and the dummy is still in stun there.
-for _, a in ipairs({ { 5, "リバーサル・録画", "4 / 4 / 4" }, { 9, "カウンター・録画", "4 / 4 / 4" }, { 10, "AG・録画", "1 4 / 2 4 / 3 4" } }) do
+for _, a in ipairs({ { 5, "リバーサル・録画を再生", "4 / 4 / 4" }, { 9, "カウンター・録画を再生", "4 / 4 / 4" }, { 10, "AGの後に録画を再生", "1 4 / 2 4 / 3 4" } }) do
 	local got, free = {}, true
 	for n = 1, 3 do
 		got[#got + 1] = run({ guard_action = a[1], guards_before_action = n, pb_type_rec = 2 }, guards(4, 17), 0, 120)
@@ -161,7 +161,7 @@ do
 		if run({ guard_action = 9 }, { { 30, "guard" }, { 56, "guard" } }, shift, 120):find("2$") then started = started + 1 end
 		if began == 0 then free = free + 1 end
 	end
-	eq("カウンター・録画、1 Tick だけの隙間、ずれ 4 通り: 2 発目の後に始まる", started, 4)
+	eq("カウンター・録画を再生、1 Tick だけの隙間、ずれ 4 通り: 2 発目の後に始まる", started, 4)
 	eq("  始まるのは、どれも動けるとき", free, 4)
 end
 
@@ -259,7 +259,7 @@ do
 		return table.concat(out, " ")
 	end
 	eq("3 回: AG は毎回、反撃は 3 回目だけ", pushes(rev(3, { guard = 5 })), "AG1 AG2 AG3 反撃3")
-	for _, a in ipairs({ { 4, "リバーサル・必殺技" }, { 5, "リバーサル・録画" }, { 9, "カウンター・録画" }, { 10, "AG・録画" }, { 11, "アクションステップ" } }) do
+	for _, a in ipairs({ { 4, "リバーサル・必殺技" }, { 5, "リバーサル・録画を再生" }, { 9, "カウンター・録画を再生" }, { 10, "AGの後に録画を再生" }, { 11, "アクションステップ" } }) do
 		eq(a[2] .. ": 毎回 AG、その後に反撃", pushes({ guard = 5, guard_action = a[1], pb_type_rec = 2 }), "AG1 反撃1 AG2 反撃2 AG3 反撃3")
 	end
 	do
