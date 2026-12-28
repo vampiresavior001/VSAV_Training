@@ -164,6 +164,10 @@ local default_training_settings = {
   -- per knockdown) - list_menu_item indices, not values. The row only appears
   -- while the dummy is Anakaris.
   pit_of_blame = 1,
+  -- Guards Before Action, 1-20. The guard action answers a guard once the dummy
+  -- has guarded this many hits in a row; 1 is every guard (guardCancel.lua,
+  -- gc_guards).
+  guards_before_action = 1,
   -- Random Start Wait, game Ticks, 0-60. Each of the dummy's own actions and
   -- each recording playback waits a fresh draw of 0..this before it starts.
   -- 0 is off. Shown on both the Dummy and the Recording tab (randomStartWait.lua).

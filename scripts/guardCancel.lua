@@ -133,6 +133,128 @@ local seq_held_btn_until = nil
 gc_rolls_true = 0
 gc_fires      = 0
 
+-- GUARDS BEFORE ACTION (user, 2026-12-28: as in Street Fighter 6, the fastest
+-- answer after a set number of guards).
+--
+-- How many hits the dummy guards in a row before its guard action answers a
+-- guard. 1 is every guard, as it was before the row, and nothing below decides
+-- anything then. From the Nth on every guard is a chance of its own: where the
+-- string leaves no gap behind the Nth, the dummy acts at the first gap after it.
+--
+-- IT HOLDS BACK A GUARD'S CHANCE ONLY. A hit, a throw escape and a wake-up are
+-- chances of their own - Street Fighter 6 too has the count on its guard
+-- reversal alone - and that goes for a hit inside the stun of a guard that was
+-- held back (service_held_reversal opens it).
+--
+-- THE COUNT STARTS OVER
+--   * when the dummy is hit or thrown
+--   * when it has acted: the stun of a guard whose chance was taken is over
+--   * when the string is over, by the user's own rule for After Hit Guard and
+--     First Guard Only (autoguard.lua, GUARD_HITS_IDLE): 12 Ticks after the
+--     dummy can act, later while the attacker is still in an attack
+-- An action waiting out its Random Start Wait has not come out yet: until it
+-- has, the count stands, and another guard draws again as it does without one.
+--
+-- COUNTED ON THE TICK HOOK, off the contact itself: $05 = 2, $06 = $07 = 0 and
+-- $54 = 0xFF stand for exactly one Tick on every guarded hit (measured
+-- 2026-12-28, single hits, a true string and a four-hit special). The chances
+-- below are seen once per displayed frame, and one contact more than once there
+-- while an Action Steps segment is going out (service_held_reversal returns
+-- before it marks the stun as entered).
+--
+-- One global table, functions and all, for the reason gc_opportunity is global:
+--   n        the hits guarded in a row        idle     Ticks since it can act
+--   stun     nil / "guard" / "hit", the stun the dummy is in
+--   contact  the last Tick was a contact      hit      a hit connected this frame
+--   chance   the chance now standing is a guard's; taken: it was let through
+--   rise     a guard was seen this frame; out: on_guard() went out in this stun
+--   spent    the dummy has acted, so the next guard is the first again
+gc_guards = { n = 0, idle = 0, IDLE = 12, noted = {} }
+gc_held   = false     -- the chance now standing is a guard's, short of the count
+gc_held_n = 0         -- how many of those there were: no chance, no draw (hud.lua)
+
+-- The setting. 1 for anything that is not a number above it.
+function gc_guards.need()
+	local v = globals ~= nil and globals.options ~= nil
+	          and tonumber(globals.options.guards_before_action) or 1
+	return v > 1 and math.floor(v) or 1
+end
+
+-- Whether the chance now standing is short of the count.
+function gc_guards.short()
+	local need = gc_guards.need()
+	return need > 1 and gc_guards.chance == true and gc_guards.n < need
+end
+
+-- An action of the dummy's own is waiting out its Random Start Wait: in the
+-- runner (Specified, Action Steps, Action Patterns), as a Character Specific
+-- poke, or as a recording (macro.lua).
+function gc_guards.waiting()
+	return actionSequenceRunnerModule.first_waiting == true
+	       or guard_action_input.csp_due ~= nil
+	       or (globals.macroLua ~= nil and globals.macroLua.starting == true)
+end
+
+-- Every Tick of P2.
+function gc_guards.tick()
+	local g = gc_guards
+	local _05 = memory.readbyte(0xFF8805)
+	if _05 == 0 then
+		if g.stun ~= nil then                        -- the first Tick it can act
+			if g.stun == "guard" and (g.taken or g.out) then g.spent = true end
+			g.stun, g.contact, g.out, g.idle = nil, false, false, 0
+		elseif memory.readbyte(0xFF8905) ~= 0 then   -- attacking: not idle
+			g.idle = 0
+		else
+			g.idle = g.idle + 1
+		end
+		if g.n > 0 and g.idle >= g.IDLE and memory.readbyte(0xFF8505) == 0
+		   and not g.waiting() then
+			g.n, g.spent = 0, false
+		end
+		return
+	end
+	if _05 ~= 2 or memory.readbyte(0xFF8854) ~= 0xFF then    -- hit, or thrown
+		if g.stun ~= "hit" then g.hit = true end
+		g.n, g.spent, g.stun, g.contact, g.out = 0, false, "hit", false, false
+		return
+	end
+	local _at = memory.readbyte(0xFF8806) == 0 and memory.readbyte(0xFF8807) == 0
+	-- A stun first seen past its contact (a state loaded from another session)
+	-- is a guard all the same.
+	if (_at and not g.contact) or g.stun ~= "guard" then
+		if g.spent and not g.waiting() then g.n = 0 end
+		g.spent, g.n = false, g.n + 1
+	end
+	g.contact, g.stun = _at, "guard"
+end
+
+-- GUARD CANCEL, PUSH BLOCK AND PB RECORDING GO OUT ON THE GUARD ITSELF, not at
+-- the end of its stun. Without the count that is the first guard of a string,
+-- the rise of $140. With it, the guard whose chance was let through - its $158
+-- rise, the same Tick as $140's on a first guard - and once per stun, as before.
+function gc_guards.on_guard()
+	if gc_guards.need() <= 1 then return player_objects[2].started_guarding end
+	if not gc_guards.rise or gc_guards.out then return false end
+	gc_guards.out = true
+	return true
+end
+
+-- With a saved state, as GA.on_save / GA.after_load further down: the hits
+-- guarded so far belong to the game that was saved.
+function gc_guards.on_save(slot)
+	if slot == nil then return end
+	local g = gc_guards
+	g.noted[slot] = { n = g.n, idle = g.idle, stun = g.stun, contact = g.contact,
+	                  taken = g.taken, out = g.out, spent = g.spent }
+end
+function gc_guards.after_load(slot)
+	local g, s = gc_guards, (slot ~= nil and gc_guards.noted[slot]) or {}
+	g.n, g.idle, g.stun, g.contact = s.n or 0, s.idle or 0, s.stun, s.contact
+	g.taken, g.out, g.spent = s.taken, s.out, s.spent
+	g.rise, g.hit, gc_held = false, false, false
+end
+
 local gc_rolled_for = -1
 local gc_arm_roll = false
 
@@ -151,13 +273,22 @@ local gc_arm_roll = false
 function gc_should_perform(_arm_now)
 	if gc_rolled_for ~= gc_opportunity then
 		gc_rolled_for = gc_opportunity
-		gc_arm_roll = shouldGC()
-		if gc_arm_roll then gc_rolls_true = gc_rolls_true + 1 end
-		-- One row per opportunity. If a run shows more of these than the dummy
-		-- had blocked hits, the boundary is still wrong and this says so.
-		debugKnockdownModule.mark_write("gc_roll",
-			gc_arm_roll and 1 or 0,
-			(globals and globals.options and globals.options.gc_freq) or -1)
+		gc_held = gc_guards.short()
+		if gc_held then
+			-- Short of Guards Before Action: closed, and nothing is drawn.
+			gc_arm_roll = false
+			gc_held_n = gc_held_n + 1
+			debugKnockdownModule.mark_write("gc_held", gc_guards.n, gc_guards.need())
+		else
+			gc_arm_roll = shouldGC()
+			if gc_arm_roll then gc_rolls_true = gc_rolls_true + 1 end
+			-- One row per opportunity. If a run shows more of these than the dummy
+			-- had blocked hits, the boundary is still wrong and this says so.
+			debugKnockdownModule.mark_write("gc_roll",
+				gc_arm_roll and 1 or 0,
+				(globals and globals.options and globals.options.gc_freq) or -1)
+		end
+		gc_guards.taken = gc_arm_roll
 	end
 	return gc_arm_roll
 end
@@ -181,13 +312,16 @@ gc_entry_was_guard = false
 function gc_note_stun_entry(_guarded)
 	gc_opportunity = gc_opportunity + 1
 	gc_entry_was_guard = _guarded
+	gc_guards.chance = _guarded
 end
 function gc_note_block_rise()
+	gc_guards.rise = true
 	if gc_entry_was_guard then
 		gc_entry_was_guard = false
 		return
 	end
 	gc_opportunity = gc_opportunity + 1
+	gc_guards.chance = true
 end
 
 -- FIX: is the move being poked one of the character's inherently-EX moves
@@ -4893,6 +5027,8 @@ memory.registerexec(0x02211A, function()
 	GA.ag_reaim()
 	-- Gallon's Beast Cannon turns after a Guard Cancel (GA.bc_turn_tick, above).
 	GA.bc_turn_tick()
+	-- The hits guarded in a row (Guards Before Action).
+	gc_guards.tick()
 
 	-- Hit counter, maintained here so it is per TICK and cannot miss a short
 	-- freeze the way a once-per-frame check would.
@@ -6926,7 +7062,14 @@ local function service_held_reversal()
 	-- the one place a second opportunity exists inside a single span.
 	if memory.readbyte(0xFF8805) ~= 0 and not prev_in_stun then
 		gc_note_stun_entry(memory.readbyte(0xFF8854) == 0xFF)
+	elseif gc_held and gc_guards.hit then
+		-- Hit inside the stun of a guard that was short of Guards Before Action.
+		-- What was held back is the guard's chance; the hit is one of its own.
+		-- From the Tick hook, not from $54 here: where a frame ends on the last
+		-- Tick of a guard's stun, $54 reads 0 with $05 still at 2.
+		gc_note_stun_entry(false)
 	end
+	gc_guards.rise, gc_guards.hit = false, false
 	local _d = player_objects and player_objects[2]
 	local _in_stun = memory.readbyte(0xFF8805) ~= 0
 	local _kd = memory.readbyte(0xFF89A7)
@@ -8531,7 +8674,14 @@ local function guardCancelCheck(run_dummy_input, macroLua_funcs)
 
 	-- Still read by the two RECORDING counters, which play a macro and are
 	-- frame-paced by nature. The input-driven counter no longer looks at it.
+	--
+	-- guard_ended IS $164 BACK AT 0, AND THE NEXT CONTACT PUTS IT THERE TOO (ROM
+	-- 023808 -> 026EC4). In a string - and across a gap no frame got to see - the
+	-- take started inside the next guard's stun and played the dummy out of its
+	-- guard. At the end of a guard the ROM clears $05 first (026D54) and $164
+	-- after it (026EDE), so asking for $05 as well loses no start.
 	local should_counter = player_objects[2].guard_ended and wasJustGuarding == true
+	                       and memory.readbyte(0xFF8805) == 0
 
 
 	-- GUARD = PUSH BLOCK: THE PUSHING IS PART OF THE DEFENCE.
@@ -8581,6 +8731,19 @@ local function guardCancelCheck(run_dummy_input, macroLua_funcs)
 		end
 	end
 
+	-- A CHANCE THAT WAS NOT TAKEN ENDS HERE: refused by Random Guard Action %, or
+	-- a guard short of Guards Before Action. For every other Guard setting the
+	-- early return above has done it. Guard = Push Block passes that one, because
+	-- its pushing is the defence - queued just now - but everything below is the
+	-- guard action's. Closing the arms alone was not enough: the reversal window
+	-- still queued a motion or the steps a few Ticks late, and the recordings
+	-- started, so at 0% the dummy answered every guard (v11.7.43, measured
+	-- 2026-12-29).
+	if not should_perform then
+		_defender.counter.sequence = nil
+		return {}
+	end
+
 	-- Neither of these early exits applies when Guard is Push Block: the
 	-- pushing is not a guard action, so it must not be gated by one being
 	-- selected or by the guard-action frequency. With guard_action 'none' the
@@ -8591,7 +8754,7 @@ local function guardCancelCheck(run_dummy_input, macroLua_funcs)
 		emu.message("Not running Guard Action. There is no frequency set")
 		return {}
 	elseif globals.dummy.guard_action == 'gc' then
-		if player_objects[2].started_guarding then
+		if gc_guards.on_guard() then
 			local _input_delay = globals.options.gc_input_delay or 0
 			if _input_delay and _input_delay > 0 then
 				-- FIX/GC input delay: ガード開始エッジで、ガードキャンセルを
@@ -8615,7 +8778,7 @@ local function guardCancelCheck(run_dummy_input, macroLua_funcs)
 		end
 
 	elseif globals.dummy.guard_action == 'pb' then
-		if player_objects[2].started_guarding then 
+		if gc_guards.on_guard() then
 			_defender.counter.attack_frame = globals.current_frame
 			_stick = "PB-"..globals.dummy.pb_type
 			_button = ""
@@ -8624,7 +8787,7 @@ local function guardCancelCheck(run_dummy_input, macroLua_funcs)
 			_defender.counter.sequence = nil
 		end
 	elseif globals.dummy.guard_action ==  'recording on pushblock' then
-		if player_objects[2].started_guarding then 
+		if gc_guards.on_guard() then
 			_defender.counter.attack_frame = globals.current_frame
 			_stick = "PB-"..globals.dummy.pb_type_rec
 			_button = ""
@@ -8658,7 +8821,7 @@ local function guardCancelCheck(run_dummy_input, macroLua_funcs)
 			wasJustGuarding = false
 		else
 			_defender.counter.sequence = nil
-			_defender.pending_input_sequence = nil
+			GA.clear_queue(_defender)
 		end
 
 	elseif globals.dummy.guard_action == 'reversal'
@@ -8920,7 +9083,7 @@ local function guardCancelCheck(run_dummy_input, macroLua_funcs)
 			end
 		else
 			_defender.counter.sequence = nil
-			_defender.pending_input_sequence = nil
+			GA.clear_queue(_defender)
 		end
 	elseif globals.dummy.guard_action == 'Character Specific Reversal' then
 		-- Pit of Blame has its own trigger in service_held_reversal. The
@@ -9013,6 +9176,16 @@ local function guardCancelCheck(run_dummy_input, macroLua_funcs)
 	end
 end
 
+-- REVERSAL AND COUNTER ATTACK - RECORDING CLEAR THE QUEUE on every frame they do
+-- not start on, so that nothing of another guard action goes in under the take.
+-- Guard = Push Block's taps are not a guard action: they were queued earlier in
+-- the same frame, and clearing them too meant that no push block ever came out
+-- with these two (v11.7.43: 0 of 4 guards).
+function GA.clear_queue(p)
+	local q = p.pending_input_sequence
+	if q ~= nil and not q.pb_tick then p.pending_input_sequence = nil end
+end
+
 -- A STATE WAS SAVED, OR LOADED (the master's two savestate callbacks).
 --
 -- A load takes the game back, not what is kept here about the stun the dummy
@@ -9058,8 +9231,8 @@ function GA.after_load(slot)
 end
 
 guardCancelModule = {
-	["registerSave"] = function(slot) GA.on_save(slot) end,
-	["registerLoad"] = function(slot) GA.after_load(slot) end,
+	["registerSave"] = function(slot) GA.on_save(slot) gc_guards.on_save(slot) end,
+	["registerLoad"] = function(slot) GA.after_load(slot) gc_guards.after_load(slot) end,
 	-- A CHARACTER SELECT CLEARS THE GC COMMAND TRACE, as a restart would (user,
 	-- 2026-09-27): the one being collected and the one on screen.
 	["clear_trace"] = function()

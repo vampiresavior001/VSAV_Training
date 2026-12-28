@@ -269,6 +269,7 @@ function T.match(p1, p2)
 	end
 end
 
+local function window(b) if rb(b + 0x174) > 0 then wb(b + 0x174, rb(b + 0x174) - 1) end end   -- the reversal's
 -- att's normal, guarded or taken, over 45 Ticks.
 local function hit(att, def, k, guarded)
 	if k == 0 then
@@ -280,6 +281,7 @@ local function hit(att, def, k, guarded)
 		wb(def + 0x54, guarded and 0xFF or 0x40) wb(def + 0x59, 0) wb(def + 0x140, guarded and 2 or 0)
 		if guarded then wb(def + 0x158, 14) wb(def + 0x1AB, 14) wb(def + 0x170, 0) ww(def + 0x164, 0) end
 	elseif k > 5 and k < 17 then
+		if k == 6 then wb(def + 7, 2) end    -- 02 00 00 is the contact's own Tick only
 		wb(def + 0x5C, 16 - k) wb(att + 0x5C, 16 - k)
 	elseif k == 17 then
 		wb(def + 6, 2) wb(def + 7, 2) ROM[cel(att) + 0x0A] = 0
@@ -287,8 +289,8 @@ local function hit(att, def, k, guarded)
 		wb(att + 6, 0) wb(att + 7, 0) wb(att + 0x105, 0) ROM[cel(att) + 0x17] = 0xFF
 	elseif k == 29 then wd(def + 4, 0x02020400)
 	elseif k == 30 then
-		wd(def + 4, 0x02000000) wb(def + 0x140, 0) wb(def + 0x54, 0) ww(def + 0x164, 0)
-	end
+		wd(def + 4, 0x02000000) wb(def + 0x140, 0) wb(def + 0x54, 0) ww(def + 0x164, 0) wb(def + 0x174, 5)
+	elseif k > 30 then window(def) end
 	if guarded and k > 5 then
 		for _, o in ipairs({ 0x158, 0x1AB }) do if rb(def + o) > 0 then wb(def + o, rb(def + o) - 1) end end
 		if k >= 17 and k < 29 then ww(def + 0x164, k - 16) end
@@ -302,7 +304,7 @@ local function wake(k, from, len, s07)
 		if k == from + 4 then wb(P2 + 7, 2) end
 	elseif k == from + len then
 		wd(P2 + 4, 0x02000000) wb(P2 + 0x1A7, 0) wb(P2 + 0x140, 0) wb(P2 + 0x174, 6)
-	elseif k > from + len and rb(P2 + 0x174) > 0 then wb(P2 + 0x174, rb(P2 + 0x174) - 1) end
+	elseif k > from + len then window(P2) end
 end
 local function jump(b, k)
 	if k == 3 then wb(b + 6, 6) wb(b + 7, 2)
@@ -329,7 +331,7 @@ T.EXCHANGES = {
 		if k >= 40 then wake(k, 40, 27, 2) end
 	end,
 	-- Guarded, and P2 jumps on its first free Tick: a jump as a reversal.
-	function(k) if k <= 30 then hit(P1, P2, k, true) else jump(P2, k - 28) end end,
+	function(k) if k <= 30 then hit(P1, P2, k, true) else window(P2) jump(P2, k - 28) end end,
 	function() end,
 }
 -- A number that looks random from one that does not.
@@ -338,8 +340,12 @@ function T.hash(v)
 	return v
 end
 local function pick(i) return T.EXCHANGES[T.hash(i * 7919 + T.seed * 104729) % #T.EXCHANGES + 1] end
+-- A TEST'S OWN MATCH in place of the exchanges: T.script(n) moves the bytes for
+-- Tick n before the tool's hooks see it, T.late(n) after them - what the game's
+-- own update of the Tick leaves for the frame to read. T.hit is a normal, by k.
+T.hit = hit
 local function tick()
-	local k = clock.tick % LEN
+	local k = T.script ~= nil and clock.tick or clock.tick % LEN
 	if k == 0 then                   -- whatever the last one left
 		for _, b in ipairs({ P1, P2 }) do
 			wd(b + 4, 0x02000000) ww(b + 0x14, 0x28) ww(b + 0x164, 0)
@@ -347,12 +353,13 @@ local function tick()
 			ROM[cel(b) + 0x17], ROM[cel(b) + 0x0A] = 0xFF, 0
 		end
 	end
-	pick(floor(clock.tick / LEN))(k)
+	if T.script ~= nil then T.script(k) else pick(floor(clock.tick / LEN))(k) end
 	clock.tick = clock.tick + 1
 	wb(0xFF8081, (rb(0xFF8081) + 1) % 0x100)
 	exec(0x0011AC) exec(0x001354)
 	for _, b in ipairs({ P1, P2 }) do exec(0x02211A, b) exec(0x0221CC, b) exec(0x0275E0, b) end
 	exec(0x8E6A)
+	if T.late ~= nil then T.late(clock.tick - 1) end
 end
 -- Turbo 3: 4 Ticks in 3 frames. None while the tool holds the game (menu).
 function T.frame_ticks()

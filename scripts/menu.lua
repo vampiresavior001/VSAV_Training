@@ -1359,8 +1359,23 @@ end
 local guard_action_frequency_menu_item = list_menu_item("Random Guard Action %", training_settings, "gc_freq", gc_freq,1, "How often the dummy does what Guard Action Type is set to, rolled once per\nchance. 0% never does it: while a Guard Action Type is set, this row is\norange when the cursor is on another row, and the bottom line says why.")
 guard_action_frequency_menu_item.is_disabled = function() return training_settings.guard_action == 1 end
 
--- RANDOM START WAIT (user, 2026-10-02). One setting, two rows: here under
--- Random Guard Action % - whether it acts is drawn first, then how long it
+-- GUARDS BEFORE ACTION (user, 2026-12-28: as in Street Fighter 6, the fastest
+-- answer after a set number of guards). Right under Random Guard Action %: the
+-- count decides which guard is a chance, the percentage then whether the dummy
+-- takes it. guardCancel.lua (gc_guards) says what is counted and when it starts
+-- over.
+local guards_before_action_item = integer_menu_item("Guards Before Action", training_settings,
+      "guards_before_action", 1, 20, false, 1, nil,
+  "How many hits in a row the dummy guards before its guard action answers a\n"
+  .. "guard. 1 answers every guard. A Reversal or Counter Attack needs a gap after\n"
+  .. "that hit: with none, the next hit can catch the dummy's input.\n"
+  .. "Starts over when the dummy is hit, once it has acted, and 12 Ticks after it\n"
+  .. "can act (later while the attacker is still in an attack).\n"
+  .. "After a hit and on wake-up the count holds nothing back.")
+guards_before_action_item.is_disabled = function() return training_settings.guard_action == 1 end
+
+-- RANDOM START WAIT (user, 2026-10-02). One setting, two rows: here under the two
+-- rows above - whether it acts is drawn first, then how long it
 -- waits - and on the Recording tab under Loop Interval. Same property, so the
 -- two always read the same. randomStartWait.lua says what waits and what not.
 local function random_start_wait_item(description)
@@ -2269,8 +2284,8 @@ return {
               "Specify an input to be performed after the dummy hurt, block,\nor wakeup.",
               "USE AT YOUR OWN RISK (OFTEN CRASHES).\nA character specific special move, after the dummy blocks or is hit.",
               "Specify an action to be performed after the dummy blocks or is hit.\nSame timing machinery as Reversal, minus the wake-up.",
-              "A recording will be played after the opponent finishes guarding.\nThe recording played can be set in the 'Recording' tab.\nThis can be specified or random.",
-              "Play recording after pushblock",
+              "A recording will be played after the dummy guards or is hurt on the ground.\nNot after an air guard, an air hit, a knockdown or a throw.\nThe recording played can be set in the 'Recording' tab.\nThis can be specified or random.",
+              "After it guards, the dummy does the push block set in Push Block Type (none if\nthat is None), then a recording is played.\nAfter it is hurt or wakes up, the recording is played without a push block.\nThe recording played can be set in the 'Recording' tab.\nThis can be specified or random.",
               "Runs the list of steps set in 'Reversal Action Steps', in order.\nEach step is one action and one answer to when it starts.\nThe first step's Wait replaces Button Wait, so that row is off.",
               -- 12, Reversal - Action Patterns. Without it the row fell back to
               -- the default line below, which says nothing about patterns.
@@ -2280,6 +2295,7 @@ return {
             -- Everything from here to Loop Wait is opened by Guard Action Type.
             -- Pit of Blame is not: it is Anakaris's, alongside any guard action.
             indent(1, guard_action_frequency_menu_item),
+            indent(1, guards_before_action_item),
             indent(1, dummy_random_start_wait_item),
             indent(1, counter_attack_stick_menu_item),
             indent(1, counter_attack_button_menu_item),

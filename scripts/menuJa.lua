@@ -58,6 +58,7 @@ M.names = {
   ["Random Guard %"] = "ガードの確率",
   ["Guard Action Type"] = "反撃",
   ["Random Guard Action %"] = "反撃の確率",
+  ["Guards Before Action"] = "反撃までのガード数",
   ["Input Motion"] = "コマンド",
   ["Button"] = "ボタン",
   ["Button Lever"] = "押すときのレバー",

@@ -173,7 +173,7 @@ local TREE = {
 	},
 	Dummy = {
 		{ "Guard", { "Random Guard %" } },
-		{ "Guard Action Type", { "Random Guard Action %", "Random Start Wait",
+		{ "Guard Action Type", { "Random Guard Action %", "Guards Before Action", "Random Start Wait",
 			"Input Motion", "Button", "Button Lever",
 			 "Guard Cancel Button", "Push Block Type",
 			"Push Block Type (PB Recording)", "Button Wait", "Loop", "GC Input Delay (Ticks)",

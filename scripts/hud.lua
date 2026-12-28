@@ -942,7 +942,8 @@ local function draw_gc_frequency_counter()
 	local _seq  = (_r and _r.steps_fired) or 0
 	local _drop = (_r and _r.steps_dropped) or 0
 	local _wait = (_r and _r.pending_count and _r.pending_count()) or 0
-	local _opp  = gc_opportunity or 0
+	-- A guard short of Guards Before Action is no chance: nothing is drawn for it.
+	local _opp  = (gc_opportunity or 0) - (gc_held_n or 0)
 	local _true = gc_rolls_true or 0
 	-- Green while the measured rate is within five points of the setting, so
 	-- the answer is readable without doing the division.

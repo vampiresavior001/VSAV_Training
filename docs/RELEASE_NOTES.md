@@ -8,6 +8,7 @@ Newest first. Older releases are kept below.
 
 See each release for details. Features are listed by their current menu names.
 
+- **Guards Before Action** ([v11.7.44](#v11744)): set how many hits in a row the dummy guards before it responds, to find out which gap in your string it can break through
 - **The menu in Japanese** ([v11.7.43](#v11743)): press right on `Language`, at the top of the `Display` tab, and the whole menu turns Japanese, from its rows to the editor screens
 - **Reversal Trainer** ([v11.7.40](#v11740)): see how many Ticks early or late your reversals are, against the first Tick the move can come out on. `Show Unblockable` tells you when an attack hit unblockably (every character since [v11.7.41](#v11741))
 - **After Hit Guard and First Guard Only** ([v11.7.32](#v11732)): have the dummy block only after the first hit, or only the first hit, to check whether a combo really connects. `Show Blocking Direction` shows the direction a player blocked in, over their head
@@ -17,6 +18,78 @@ See each release for details. Features are listed by their current menu names.
 - **GC Stats** ([v11.7.20](#v11720)): GC success rate and input time, tracked separately for the 1P and 2P sides
 - **Random Start Wait and Random Delay** ([v11.7.21](#v11721)–[v11.7.21.2](#v117212)): vary when the dummy starts its offense and presses its button
 - **Auto Mash and Mash Meter** ([v11.7.27](#v11727)–[v11.7.29](#v11729)): have the dummy mash during grabs and certain hit reactions, with the remaining count shown overhead
+
+---
+
+## v11.7.44
+
+**Affected:** players who have the dummy respond after guarding (with `Guard` set to `Push Block (All …)` and `Random Guard Action %` below 100%, it now responds less often, as set)  
+**Settings change:** none (use `Dummy > Guards Before Action` to set how many hits the dummy guards before it responds)
+
+You can now set how many hits in a row the dummy guards before it responds.
+Three problems with the dummy's responses are fixed too.
+
+### New: respond after a set number of guards (Dummy > Guards Before Action)
+
+- `Guards Before Action` is a new row directly under `Random Guard Action %` on
+  the `Dummy` tab, 1 to 20. At `3`, the dummy only guards the first two hits,
+  then responds as fast as possible after guarding the third. Change the value
+  one at a time to find out which gap in your string the dummy can break through
+- The default, `1`, is the same as before: the dummy responds to every guard
+- It counts hits guarded in a row, and a multi-hit move adds one for each hit
+  guarded. The next guard counts as the first again after the dummy has been hit
+  or thrown, after it has responded, and once it has been able to act for 12
+  Ticks (if the attacker is still in an attack, once that attack is over)
+- It works with every `Guard Action Type`. `Guard Cancel`, `Push Block` and the
+  push block of `PB Recording` are entered during the guard that reaches the
+  number. Responses after being hit and on wake-up come out whatever this is set
+  to
+- Verified in-game (automated inputs): no miscounts in 637 guards and 355 hits
+  across 15 dummy characters. At `3`, the response came out on the first Tick
+  the dummy could act all 40 times (10 at each of the four game speeds)
+
+### Fix: Random Guard Action % had no effect with Push Block (All …)
+
+- With `Guard` set to `Push Block (All …)`, the dummy also responded when the
+  `Random Guard Action %` roll failed. Even at `0%` it responded, not only after
+  guarding but also after being hit and on wake-up. This happened with
+  `Reversal - Specified`, the three types that play a recording,
+  `Reversal - Action Steps` and `Reversal - Action Patterns`
+- When the roll fails, the dummy now only does the push block. At `100%` its
+  responses come out as before
+- Verified in-game (automated inputs): no responses at `0%` with any type, and
+  as many responses as successful rolls at `50%`
+
+### Fix: Counter Attack - Recording started in the middle of a string
+
+- When the second hit of a string was guarded, the recording started while the
+  dummy was still guarding. The recorded moves never came out, or the dummy was
+  hit by the next attack. The recording now starts once the string is over and
+  the dummy can act
+- Verified in-game (automated inputs) with a four-hit chain and with three
+  crouching LPs, five times each at each of the four game speeds. Before the fix
+  the recording started mid-string all 40 times; now it starts after the last
+  guard all 40 times
+
+### Fix: no push block with Push Block (All …) and a recording
+
+- Even with `Guard` set to `Push Block (All …)`, the dummy did no push block when
+  `Guard Action Type` was `Reversal - Recording` or `Counter Attack - Recording`.
+  It now does the push block, then plays the recording. Verified in-game
+  (automated inputs): a push block on 0 of 4 guards before, 4 of 4 now
+
+### Manual
+
+- [4.2](PLAYER_MANUAL.en.md#guards-before-action) explains `Guards Before Action`
+- [4.1](PLAYER_MANUAL.en.md#dummy-guard-mode) now says that a special entered
+  with its command does not come out right after a push block, because the game
+  refuses it for 16 Ticks, and how long to have the dummy wait
+- The manual and the menu's help now say exactly when
+  `Counter Attack - Recording` and `PB Recording` start playing. While
+  `Push Block Type (PB Recording)` is at its default, `None`, `PB Recording`
+  plays the recording without a push block
+- The manual now says that the dummy never responds after guarding in the air,
+  whichever type you choose. This is not new
 
 ---
 
