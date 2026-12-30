@@ -22,6 +22,68 @@ See each release for details. Features are listed by their current menu names.
 
 ---
 
+## v11.7.46
+
+**Affected:** players who have the dummy respond with special moves or dashes  
+**Settings change:** none
+
+Fixes special moves and dashes that did not come out, or came out as a different move, as the dummy's response, and Bishamon's specials coming out 1 Tick late.
+
+### Fix: special moves as the response sometimes did not come out
+
+- The game waits only 14–19 Ticks for the next direction of a command. With `Pose` holding the command's first direction (`Down` for `236`, `Forward` for `623`), or after a guard (the back held to guard is the first direction of `41236`), the game has already counted that direction. When the next one arrived on the Tick its wait ran out, nothing came out
+- The tool now reads what the game has counted and enters the rest on a Tick where no wait runs out. When nothing has been counted, the input is the same as before
+- This applies to `Reversal - Specified`, `Counter Attack - Specified`, `Reversal - Action Steps` and `Reversal - Action Patterns`. With the last two it covers later steps and the second and later laps of `Loop Steps` as well, and with `Specified` the second and later laps of `Loop`. With `Random Start Wait`, and on later steps, the wait can be a few Ticks longer so that the input does not land on such a Tick. For steps and laps timed to a landing, commands with three or more directions (such as `236` and `623`) keep the button on the landing and start the input a few Ticks earlier
+- Verified in-game (automated inputs). With `Pose` on the command's first direction, every ground special of every character after a guard and after a hit failed 244 of 2,922 times before, and came out all 2,917 times now. On wake-up, 157 of 1,183 failed before; all 1,171 came out now
+- In Action Steps with `Pose` on the command's first direction, the intended move failed to come out in later steps 61 of 486 times before, in `Auto (Landing)` steps 30 of 270 times, and in laps of `Loop Steps` 529 of 1,032 times. All came out now
+- With `Loop` under `Specified` and `Pose` on the command's first direction, 78 of 1,070 laps gave no special move before, none of 1,039 now (Felicia's laps that give another move are below)
+- Bulleta's and Demitri's wake-ups, and Morrigan's `623` after being hit by Demitri's Chaos Flare, can still fail now and then
+- With `Loop` under `Specified`, laps of Felicia's `Rolling Buckler` after the first can come out as `Cat Spike` (as in earlier versions)
+
+### Fix: Bishamon's specified specials came out 1 Tick late
+
+- With Bishamon as the dummy, every special from `Reversal - Specified` and `Counter Attack - Specified` came out 1 Tick late (Kienzan is, by the game's rules, fastest 1 Tick later). Whether the move was Kienzan was read from a row those two do not use (`P2 Reversal List` of `Reversal - Char. Specific`). With that row on any other move, Kienzan never came out from `Specified`
+- When a command cannot complete (`360` out of range, `[4]6` without a charge), a normal no longer comes out instead. As with other characters, nothing happens
+- Verified in-game (automated inputs): all 96 `41236` and `63214` specials were 1 Tick late before, and all 96 come out on the fastest Tick now
+
+### Fix: during repeated guards or hits, the response could turn into another move
+
+- When the next attack landed in the middle of the response's input, the rest was entered inside the next stun. Finished inside a guard, it came out as a Guard Cancel, or joined the next response's input and became another move. The rest is no longer entered, except for dashes
+- Verified in-game (automated inputs). After two guards in a row, Morrigan's `623`+LP came out as a Guard Cancel 42 of 42 times before, 0 now. Across guard strings, `236`+LP turned into the `623` move 15 of 60 times before, 0 now (33 before and 7 now with `Pose` at `Down`)
+
+### Fix: after a hit, the response's button was pressed twice
+
+- After a hit, the button went in once more about 12 Ticks later. Usually the move was already under way and nothing happened, but Felicia's Rolling Buckler turned into its follow-up. Verified in-game (automated inputs): all 72 light and heavy Rolling Bucklers turned into the follow-up before, none now
+
+### Fix: 22 moves did not come out with Pose downward
+
+- The Dance of Coffins, Big Towers, Direct Scissors and Finale Rosso from `Reversal - Action Steps` and `Reversal - Action Patterns` come out only when Down is newly pressed twice. With `Pose` at `Down`, `Down Back` or `Down Forward`, or after guarding a crouching attack, Down was still held and the first press was not counted. The tool now lets go of Down for 1 Tick first
+- Verified in-game (automated inputs): 710 of 1,184 failed before; 1,170 of 1,172 came out now
+
+### Fix: dashes failed with Pose on the same direction
+
+- A dash comes out only when its direction is newly pressed twice. With `Pose` holding that direction (`Forward` for a forward dash, `Back` for a back dash, and their diagonals), either the first press was not new, or the press made during the stun was counted as the first one and the dash completed before the dummy could act, so nothing came out. When a dash is coming, the tool now lets go of that direction during the stun (back stays while guarding, to block the next attack)
+- Applies to `Reversal - Specified`, `Counter Attack - Specified`, `Reversal - Action Steps` and `Reversal - Action Patterns`
+- Verified in-game (automated inputs). With `Pose` on the dash's direction, after a guard, after a hit and on wake-up: 710 of 1,828 failed before; 41 of 1,827 failed now, all on Q-Bee's wake-up (below)
+- On Q-Bee's wake-up, forward and back dashes from `Reversal - Action Steps` can still fail (this happens without `Pose` too, and did in earlier versions)
+
+### Fix: with Button None, Button Lever did not apply after a Random Start Wait
+
+- With `Button` at `None` on `Reversal - Specified` and `Counter Attack - Specified`, the `Button Lever` direction replaces the command's last direction. It did not after a `Random Start Wait`, or from the second lap of `Loop`. Special moves are not replaced, as before
+- Verified in-game (automated inputs): with `Button Lever` up on Morrigan's forward dash, 19 of 20 came out as the dash after a `Random Start Wait` before, all 20 as a jump now. The later laps of `Loop` jump too
+
+### Fix: Anakaris's Cobra Blow could fail after guarding a heavy attack
+
+- The forward of Cobra Blow (`46`) went in together with the button, and could land on the Tick the wait ran out. Only then, the forward now goes in 2 Ticks earlier
+- Verified in-game (automated inputs): 35 of 448 failed before; all 448 came out now
+
+### Fix: after guarding in the air, the response could fail with P2 on the left side
+
+- With `After Air Guard`, added in v11.7.45, specials such as `41236` could fail while P2 was on the left side of the screen: left and right were swapped. Fixed
+- Verified in-game (automated inputs): Bishamon's `41236`+LP with `On Landing` failed 7 of 56 times before, and came out all 56 times now
+
+---
+
 ## v11.7.45
 
 **Affected:** players who have the dummy respond after guarding, players who whiff light attacks in front of the dummy, and players who set `Pose` to `Up Back`  

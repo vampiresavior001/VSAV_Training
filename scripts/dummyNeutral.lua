@@ -36,8 +36,10 @@ local function set_dummy_action(keys)
 	-- waits for the landing is out. Only Up is left out - Back may be a charge.
 	local stay = guard_action_input ~= nil and guard_action_input.stay_down ~= nil
 	             and guard_action_input.stay_down()
+	-- And a dash's own direction in the stun, where one is to come (GA.pose_out).
+	local out = guard_action_input ~= nil and guard_action_input.pose_out ~= nil and guard_action_input.pose_out()
 	for _, input in pairs(inputs) do
-		if not (stay and input == "P2 Up") then keys[input] = true end
+		if not (stay and input == "P2 Up") and input ~= out then keys[input] = true end
 	end
 	return keys
 end

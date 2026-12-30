@@ -1443,7 +1443,7 @@ local KD_ARM_MAX = 14
 -- a warning inside make_input_sequence that is worth seeing once rather than
 -- every frame.
 local _seq_len_cache = {}
-local function seq_len(_stick)
+local function seq_len(_stick, _plain)
 	-- THE SEQUENCE GUARD ACTION IS NOT NAMED BY A STICK (v300).
 	--
 	-- Every arm below sizes its window from the motion's length, asked for by
@@ -1451,20 +1451,17 @@ local function seq_len(_stick)
 	-- segment can be any length, so it has to be asked directly - and before
 	-- the cache, which is keyed on a name that would not distinguish it.
 	if globals and globals.dummy and globals.dummy.guard_action == 'sequence' then
-		local _sn = actionSequenceRunnerModule.first_len("reversal")
+		local _sn = actionSequenceRunnerModule.first_len("reversal", _plain)
 		if _sn ~= nil then return _sn end
 	end
 	if _stick == nil then return 3 end
-	local _n = _seq_len_cache[_stick]
-	if _n ~= nil then return _n end
-	local _ok, _seq = pcall(make_input_sequence, _stick, "none", "", 0)
-	if _ok and type(_seq) == "table" and #_seq > 0 then
-		_n = #_seq
-	else
-		_n = 3
+	local _list = _seq_len_cache[_stick]
+	if _list == nil then
+		local _ok, _seq = pcall(make_input_sequence, _stick, "none", "", 0)
+		_list = (_ok and type(_seq) == "table" and #_seq > 0) and _seq or { {}, {}, {} }
+		_seq_len_cache[_stick] = _list
 	end
-	_seq_len_cache[_stick] = _n
-	return _n
+	return _plain and #_list or actionSequenceRunnerModule.length(_list)
 end
 
 -- WHERE A GUARD ACTION'S INPUT COMES FROM (v300).
@@ -1593,9 +1590,11 @@ end
 -- value KD_LAND_ARM used to be: the arm fires when ticks_to_landing() reaches
 -- it, which is one tick earlier than the distance to free.
 local function kd_land_arm()
+	-- The entries alone (GA.walk): Bulleta can act 7 Ticks behind her landing, and the game waits
+	-- 14 for the button at the least.
 	local _n = 3
 	if globals and globals.dummy then
-		_n = seq_len(globals.dummy.counter_attack_stick)
+		_n = seq_len(globals.dummy.counter_attack_stick, true)
 	end
 	-- WIDER SINCE v132, BECAUSE ARMING IS NO LONGER THE TIMING DECISION.
 	--
@@ -3121,12 +3120,17 @@ local function counter_is_special()
 	--
 	-- Bishamon's Kienzan is a DPF like several others, so the motion table
 	-- cannot tell it apart - and it is the move, not the motion, that wants
-	-- free+0. The registry says so per move; this is the Character Specific
-	-- path reading the same field the sequence path reads through
-	-- first_is_special.
-	local _sel = globals.dummy.p2_char_specific_reversal
-	if _sel ~= nil and _sel.command ~= nil and _sel.command.press_free0 == true then
-		return false
+	-- free+0: the game takes it only while $174, the reversal window, is open (or
+	-- in a guard cancel; ROM 0x0417E4), and that opens behind the free-1 press. The
+	-- registry says so per move, and the motion picked in Specified names the move.
+	--
+	-- This used to ask the Char. Specific row, which Specified does not use. With
+	-- Kienzan there, as it is by default, all of his specials were pressed a tick
+	-- late; with another move there, Kienzan never came out.
+	local _p2 = globals.char_moves and globals.char_moves.P2
+	for _, _m in ipairs(_p2 and _p2.reversals or {}) do
+		local _c = _m.command
+		if _c ~= nil and _c.press_free0 and _c.motion == GA.stick() then return false end
 	end
 	return SPECIAL_MOTION[GA.stick()] == true
 end
@@ -5099,6 +5103,8 @@ memory.registerexec(0x02211A, function()
 	GA.bc_turn_tick()
 	-- The hits guarded in a row (Guards Before Action).
 	gc_guards.tick()
+	-- What the game has counted of P2's commands (GA.walk).
+	actionSequenceRunnerModule.note_commands()
 
 	-- Hit counter, maintained here so it is per TICK and cannot miss a short
 	-- freeze the way a once-per-frame check would.
@@ -6414,7 +6420,7 @@ memory.registerexec(0x02211A, function()
 	-- delivery below and the free-1 signature, so the slot sat parked at
 	-- current_frame 1 and the frame path put the button on free-3/-2.
 	if not _seq.hold_last and not _seq.kd_tick then return end
-	if _seq.lost_on ~= nil then GA.back_again(_seq) end
+	if _seq.walk then GA.walk(_seq, not _seq.kd_tick and GA.left() == 0) elseif _seq.blk_hold and not _seq.kd_tick then GA.forward_first(_seq) end
 
 	-- THE MOTION IN FRONT OF THE BUTTON, ONE ENTRY PER TICK, ON THE $1a7 CLOCK.
 	--
@@ -6538,7 +6544,11 @@ memory.registerexec(0x02211A, function()
 		-- as it does for everybody else.
 		local _laststep = _len - 1
 		if KD_NO_SIG[memory.readbyte(0xFF8B82)] then _laststep = _len end
-		if _step ~= nil and _step >= 1 and _step <= _laststep then
+		if _step ~= nil and _seq.walk and _seq.second_at == nil then
+			local _k = _seq.kd_land and _step - 1 or _step          -- ld is 1 on free-2 already
+			if _k >= 2 and _k < _len then GA.walk(_seq, true) end
+		end
+		if _step ~= nil and _step >= (_seq.walk and _len or 1) and _step <= _laststep then
 			local _plev, _pbtn = entry_to_bits(_seq.sequence[_step])
 			if _step == _len and _pbtn == 0 then
 				_pbtn = button_mask(GA.button())
@@ -6967,6 +6977,18 @@ local function hs_request_flush(_stale)
 	local _next = _stale.current_frame or 0
 	if _next <= 1 then return end
 
+	-- ONLY A DASH IS FINISHED (v11.7.46): the same direction twice with nothing between. Half
+	-- counted, its recogniser takes the next attempt's first tap for the second one, and the
+	-- real dash is lost. A special move finished inside a guard came out as a guard cancel, or
+	-- as another command in the next answer, so those are only dropped.
+	local _s, _dash = _stale.sequence, false
+	for _i = 1, #_s - 2 do
+		local _d1 = _s[_i][1]
+		if (_d1 == "forward" or _d1 == "back") and #_s[_i] == 1 and #_s[_i + 1] == 0
+		   and _s[_i + 2][1] == _d1 then _dash = true end
+	end
+	if not _dash then return end
+
 	-- FINISH THE MOTION FROM WHERE IT WAS INTERRUPTED - not just its last
 	-- entry (v50).
 	--
@@ -7331,7 +7353,7 @@ local function service_held_reversal()
 	-- pending_input_sequence non-nil so the knockdown arming below - which
 	-- requires it to be nil - would never run at all.
 	--
-	-- Drop it while the knockdown clock is still early, flushing it so the
+	-- Drop it while the knockdown clock is still early, finishing a dash so the
 	-- recogniser is left clean (section 8.6.29), and let arm_edge re-arm on
 	-- the knockdown's own clock.
 	-- Read $140 inline: the _recovery local of this function is declared
@@ -7856,7 +7878,6 @@ local function service_held_reversal()
 		BLK.episode = false
 		local _stale = _d and _d.pending_input_sequence
 		if _stale ~= nil and _stale.hold_last and not _stale.released then
-			hs_request_flush(_stale)
 			_d.pending_input_sequence = nil
 			-- THE DROPPED MOTION NO LONGER COVERS THIS STUN (2026-12-04).
 			--
@@ -7868,7 +7889,7 @@ local function service_held_reversal()
 			-- ($54 7 -> 5, $140 = 4), which hit_ends_in_knockdown() keeps
 			-- out of the hit-stun arm. On its own it came out from the
 			-- reactive path (s02, s07); ending a combo, the earlier hits had
-			-- armed and been flushed here, and nothing came out (s05, s08).
+			-- armed and been dropped here, and nothing came out (s05, s08).
 			prebuffer_used = false
 		end
 	end
@@ -7999,9 +8020,7 @@ local function service_held_reversal()
 	-- STALE COMMENT REMOVED (v94): this described the periodic re-arm, which
 	-- no longer exists. The arming is now a single $15c threshold.
 	-- recent motion is at most that old, which keeps the second direction
-	-- inside the recogniser's 14-19 tick step timeout. The stale one is
-	-- flushed first, which is the mechanism that already fixed multi-hit
-	-- (section 8.6.29).
+	-- inside the recogniser's 14-19 tick step timeout.
 	-- The periodic re-arm used to live here. It is gone: see HS_0C_ARM_AT.
 
 
@@ -8021,25 +8040,9 @@ local function service_held_reversal()
 		hs_armed = true
 		local _stale = _d and _d.pending_input_sequence
 		if _stale ~= nil and _stale.hold_last and not _stale.released then
-			-- Flushed only when this is a REPEAT of the 0x0C arm (the motion
-			-- being replaced has been sitting long enough to have registered);
-			-- on the first arm it is the same-stun replacement described
-			-- below and must not be flushed.
-			if hs_0c_lg ~= nil
-			   and ((memory.readbyte(0xFF8081) - hs_0c_lg) % 256) >= HS_0C_REARM then
-				hs_request_flush(_stale)
-			end
-			-- NO FLUSH ON THE FIRST ARM, deliberately.
-			--
 			-- The sequence being discarded was armed for THIS stun, off $56,
 			-- and is simply mistimed - the reaction turned out to be a long
-			-- one. It is not a leftover from an earlier hit, which is the
-			-- situation the flush exists for.
-			--
-			-- Measured, flushing here is actively harmful. Without it this
-			-- path ran 19 of 19; with it, 9 of 15. The re-arm still has the
-			-- HS_STALE_CLEAR spacing behind it, which is what this path was
-			-- running with when it measured clean.
+			-- one. The re-arm still has the HS_STALE_CLEAR spacing behind it.
 			_d.pending_input_sequence = nil
 		end
 		-- Deliver at once. The wait this used to compute existed to bridge the
@@ -8378,7 +8381,7 @@ local function service_held_reversal()
 			local _wait = 8
 			_seq.idle_frames = (_seq.idle_frames or 0) + 1
 			if _seq.idle_frames > _wait then
-				release_input_sequence(_d)
+				_d.pending_input_sequence = nil
 			end
 		else
 			_seq.idle_frames = 0
@@ -8699,6 +8702,23 @@ function GA.csp_landed()
 	end
 end
 
+-- A DASH FROM A POSE ON ITS OWN DIRECTION. The dash wants two new presses (ROM 0x02A4C8). The
+-- Pose holds its direction through the stun, so the first of the tool's two is not new; or it lets
+-- go and presses it again there (a guard's Back, a hit), and the dash is through before the dummy
+-- can act. In the stun the Pose leaves the direction out. In a guard only Forward: Back may be what
+-- guards the next attack, and the guard releases it for a back dash itself (BLK.neutral).
+function GA.pose_out()
+	if memory.readbyte(0xFF8805) ~= 2 then return nil end
+	local _ga, _dir = globals.dummy.guard_action, nil
+	if _ga == 'sequence' then _dir = actionSequenceRunnerModule.first_dash("reversal")
+	elseif (_ga == 'reversal' or _ga == 'counter') and is_plain_dash() then
+		_dir = needs_release() and "back" or "forward"
+	end
+	if _dir == "forward" then return globals.dummy.p2_toward_btn end
+	if _dir == "back" and memory.readbyte(0xFF8854) ~= 0xFF then return globals.dummy.p2_away_btn end
+	return nil
+end
+
 -- An answer waits for the landing, so the Pose does not jump the dummy off the
 -- ground it is meant for (dummyNeutral.lua).
 function GA.stay_down()
@@ -8707,32 +8727,48 @@ function GA.stay_down()
 	       or (GA.air_run == true and actionSequenceRunnerModule.waits_after_air() == "land")
 end
 
--- A COMMAND THAT BEGINS WITH BACK, AFTER A GUARD ON THE GROUND (41236). The guard's own
--- Back has counted as its first direction, so the game is waiting for the second already,
--- and a second first read on the last Tick of that wait or on the one after it is lost, the
--- whole command with it (runs_out in actionSequenceRunner.lua). On those Ticks Back goes in
--- again, and the frame path gives the second once more. The button does not wait for it:
--- the last direction is in Ticks ahead.
---   From the tick hook: at a frame's end 0xFF8081 may have moved on before the waits have.
--- Asked there, the game still lost 11 of the 35 it had lost without this.
-function GA.back_waits(_q)
-	local _s = _q ~= nil and _q.blk_hold and not _q.kd_tick and _q.sequence
-	if _s and #_s > 2 and #_s[1] == 1 and _s[1][1] == "back" and #_s[2] > 0 then _q.lost_on = {} end
+-- A COMMAND THE GAME HAS COUNTED THE BEGINNING OF ALREADY. The Pose held its first direction, or
+-- the guard did: its Back begins 41236, and its down-back is the second of 214 behind a Down. The
+-- game goes on from there, and gives up when the next one takes too long - in the middle of the
+-- motion the tool puts in, now and then, and the command is lost.
+--   So the motion goes in here, a direction a Tick: the first one stays in until none of the others
+-- can be lost (loses in actionSequenceRunner.lua), and the last one but one until the press, which
+-- brings the last. A motion a new hit breaks off has not had it so: the last of 236 in front of a
+-- held Down begins a 623, and the next answer completed that one. Where the last is what the game
+-- waits for already it goes in at once, but with a Button Wait: from there the wait is the button's.
+--   22 wants its Down pressed, twice. Where it is held already, letting go of it comes first.
+function GA.walk_from(_q)
+	_q.walk = actionSequenceRunnerModule.counted(_q.sequence)
+	if _q.walk == actionSequenceRunnerModule.TAPS then _q.sequence = { {}, unpack(_q.sequence) } end
 end
-function GA.back_again(_q)
-	local _lg, _lev = memory.readbyte(0xFF8081), memory.readbyte(P2_INPUT_WORD + 1) % 16
-	local _back = (facing_for_input(false) == 0) and 0x01 or 0x02
-	if actionSequenceRunnerModule.runs_out(0) then
-		_q.lost_on[_lg], _q.lost_on[(_lg + 1) % 256] = true, true
+function GA.walk(_q, _late)
+	if memory.readbyte(0xFF8805) ~= 2 then return end
+	local _now, _s = memory.readbyte(0xFF8081), _q.sequence
+	if _q.second_at ~= nil and (_now - _q.second_at) % 256 > 127 then _q.second_at = nil end
+	if _q.second_at == nil and (_late or not actionSequenceRunnerModule.loses(_q.walk, 0, 1)) then
+		_q.second_at, _q.whole = _now, actionSequenceRunnerModule.last_awaited(_q.walk)
 	end
-	if _lev == _back then
-		_q.back_in = true
-	elseif _q.back_in and _q.lost_on[_lg] then
-		assert_input_bits(_back, 0)
-		_q.current_frame = 2
-	elseif _q.back_in then
-		_q.lost_on = nil                         -- the second is in
-	end
+	local _n = _q.whole and kd_press_offset() <= kd_press_base() and #_s or #_s - 1
+	local _k = _q.second_at and math.min(2 + (_now - _q.second_at) % 256, _n) or 1
+	assert_input_bits((entry_to_bits(_s[_k])), 0)
+end
+-- How many Ticks on the last one before the press is; nil where nothing tells. A hit does on that
+-- Tick alone ($07 = 4), and a push block has the guard end on $26.
+function GA.left()
+	local _s07, _len = memory.readbyte(0xFF8807), BLK.script_len(memory.readbyte(0xFF8859))
+	if memory.readbyte(0xFF8854) ~= 0xFF then return _s07 == 4 and 0 or nil end
+	if _s07 == 6 then return memory.readbyte(0xFF8826) end
+	return _len and _len - memory.readword(0xFF8964)
+end
+-- 46 AFTER A GUARD (Cobra Blow). The guard's Back has charged it and was let go of in the stun, so
+-- the game is waiting for Forward already, 14 to 19 Ticks, and a wait that ends on the press or on
+-- the Tick before takes the command with it. Then Forward goes in two Ticks ahead of the press:
+-- from there on the game waits 10 Ticks for the button.
+function GA.forward_first(_q)
+	local _s, _left = _q.sequence, GA.left()
+	if _s == nil or #_s ~= 2 or _s[1][1] ~= "back" or _left == nil or memory.readbyte(0xFF8805) ~= 2 then return end
+	if _left == 1 then _q.forward_in = actionSequenceRunnerModule.waits(0x0604, 2) end
+	if _left <= 1 and _q.forward_in then assert_input_bits((entry_to_bits(_s[2])), 0) end
 end
 
 local function guardCancelCheck(run_dummy_input, macroLua_funcs)
@@ -9254,7 +9290,7 @@ local function guardCancelCheck(run_dummy_input, macroLua_funcs)
 						_after.hs_tick_lg = memory.readbyte(0xFF8081)
 					end
 				end
-				GA.back_waits(_after)
+				GA.walk_from(_after)
 			end
 			BLK.edge = false
 			debugKnockdownModule.mark_write("arm_result",

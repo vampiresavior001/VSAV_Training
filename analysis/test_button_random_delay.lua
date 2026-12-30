@@ -470,14 +470,14 @@ eq("Auto のときは runner に乱数を別に渡す",
 	gsrc:find("_o.auto_dash = GA.stick()\n\t\t_o.delay_extra = _rd or 0", 1, true) ~= nil
 	and gsrc:find("GA.specified_extras(_o, GA.btn_rd or 0)", 1, true) ~= nil, true)
 -- The eight-frame cleanup in service_held_reversal must wait while the hook
--- still owes a deferred press: it released the held last entry first and the
+-- still owes a deferred press: it let go of the held last entry first and the
 -- dummy swung twice (kd_c0A_s02..s08, every press later than ~12 Ticks after
 -- free). Bounded to that function's tick_owned branch.
 local sh = gsrc:find("local function service_held_reversal()", 1, true)
 local to = sh and gsrc:find("_seq.tick_owned = true", sh, true)
 local gate = to and gsrc:find("if memory.readbyte(0xFF8805) == 0x00 and fast_press_lg == nil then", to, true)
-local rel = gate and gsrc:find("release_input_sequence(_d)", gate, true)
-eq("8 フレーム後の片付けは、押しが残っている間は放さない",
+local rel = gate and gsrc:find("_d.pending_input_sequence = nil", gate, true)
+eq("8 フレーム後の片付けは、押しが残っている間は待つ",
 	gate ~= nil and gate - to < 1200 and rel ~= nil and rel - gate < 3000, true)
 local rsrc = slurp("actionSequenceRunner.lua")
 eq("runner は実測値に足す", rsrc:find("bwait = n + (o.delay_extra or 0)", 1, true) ~= nil, true)

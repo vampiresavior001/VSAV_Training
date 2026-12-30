@@ -1654,10 +1654,11 @@ local function start_steps(src, o)
 	local split = (#btns > 0) and (delay > 0 or o.rev ~= nil)
 	if not split then
 		local seq = list
-		-- The lever row replaces the direction the press rides on. The arm
-		-- applies it everywhere except a special pressed on free-1, where the
-		-- motion and the press are one injection.
-		if o.lever ~= nil and #btns > 0 and adj == 0 then
+		-- The lever row replaces the direction the press rides on, or with no
+		-- button the last direction of the motion (Neutral, {}, is left alone
+		-- there). The arm applies it everywhere except a special pressed on
+		-- free-1, where the motion and the press are one injection.
+		if o.lever ~= nil and adj == 0 and (#btns > 0 or #o.lever > 0) then
 			seq = {}
 			for i = 1, #list - 1 do seq[i] = list[i] end
 			local e = {}
@@ -1719,6 +1720,33 @@ local function start_steps(src, o)
 	return { a, b }
 end
 
+-- 22, with a neutral in front of it or without: its two Downs are asked for as new presses, and the
+-- Pose, or a guard, may hold one already (let_go_first).
+local function is_taps(list)
+	local i = #list > 0 and #list[1] == 0 and 1 or 0
+	return #list == i + 4 and #list[i + 2] == 0 and list[i + 1][1] == "down" and list[i + 3][1] == "down"
+end
+-- The direction of a dash, whose two taps are the same; nil for anything else.
+local function dash_dir(list)
+	local dir = #list >= 3 and #list[1] == 1 and #list[2] == 0 and list[1][1] or nil
+	return (dir == "forward" or dir == "back") and list[3][1] == dir and dir or nil
+end
+function M.first_dash(which)
+	local sched = M.schedule(which)
+	return sched and dash_dir(sched[1].sequence) or nil
+end
+-- A step that opens with a direction which may be held already (let_go_first): a copy of its
+-- record for that, the schedule's own stays as it is.
+local function lets_go(step)
+	if step.opens ~= nil then return step end
+	local opens = dash_dir(step.sequence) or is_taps(step.sequence) and #step.sequence[1] > 0 and "down"
+	if not opens then return step end
+	local a = {}
+	for k, v in pairs(step) do a[k] = v end
+	a.opens, a.ahead, a.sequence = opens, {}, { unpack(step.sequence) }
+	return a
+end
+
 -- AFTER AIR GUARD (guardCancel.lua, GA.air_start): where the start waits.
 --   nil     the first Tick the dummy can act on the ground, and the wait
 --   "air"   aimed from inside the guard's stun (air_guard_left), so the press is
@@ -1769,11 +1797,11 @@ end
 --   Two Ticks more of the first, where the second is the diagonal next to it (41236,
 --   236): the game has counted the one that was held as the command's first already,
 --   and second_in_time picks where the second goes in.
-local OPENS_BIT = { ["down"] = 0x04, ["up"] = 0x08 }
+--   Back is 1 on either side: the game has turned $123 to the facing (ROM 0x02218E).
+local OPENS_BIT = { ["back"] = 0x01, ["forward"] = 0x02, ["down"] = 0x04, ["up"] = 0x08 }
 local LONGEST_STEP = 19
 local function let_go_first(step, now)
-	local back = (memory.readbyte(P2_BASE + 0x0B) == 0) and 0x01 or 0x02
-	local bit = OPENS_BIT[step.opens] or (step.opens == "back" and back) or 0x03 - back
+	local bit = OPENS_BIT[step.opens]
 	local down = memory.readbyte(P2_BASE + 0x123) % (bit * 2) >= bit
 	if down then step.down_at = now end
 	if #step.ahead > 0 and step.down_at ~= nil then down = (now - step.down_at) % 256 < LONGEST_STEP end
@@ -1795,20 +1823,158 @@ end
 -- waits stands in the dummy's command blocks (VSAV_MEMORY_NOTES, 9). Of the three
 -- places, two Ticks apart, a wait can spoil one, so two waits - 41236 with a punch and
 -- with a kick - leave one.
-local function runs_out(left)
-	for b = P2_BASE + 0x300, P2_BASE + 0x358, 8 do
-		if memory.readbyte(b) == 2 and memory.readbyte(b + 1) == 2 then
+--   What a block waits for stands in its first two bytes: 0202 a second direction, 0604 the
+-- Forward of a charged 46.
+local BLOCK1, BLOCK12 = P2_BASE + 0x300, P2_BASE + 0x358
+local function waits(what, left)
+	for b = BLOCK1, BLOCK12, 8 do
+		if memory.readword(b) == what then
 			local t = memory.readbyte(b + 4)
 			if t == left or t == left + 1 then return true end
 		end
 	end
 	return false
 end
-M.runs_out = runs_out
+M.waits = waits
+local function runs_out(left) return waits(0x0202, left) end
+
+-- WHAT THE GAME HAS COUNTED OF EACH COMMAND. The blocks say how many directions (+1, twice), not
+-- which: that is kept here, a digit each, as $12B had them on the Tick before - and by Tick, so
+-- that one the emulator runs again finds what was there ahead of it.
+local counts, before, by_tick = {}, {}, {}
+local function lever_now() return memory.readbyte(P2_BASE + 0x12B) % 16 end
+function M.note_commands()
+	local now, lever = memory.readbyte(P2_TICKS), string.format("%x", lever_now())
+	counts, before = {}, by_tick[(now - 1) % 256] or {}
+	for b = BLOCK1, BLOCK12, 8 do
+		local n, had = math.floor(memory.readbyte(b + 1) / 2), before[b] or ""
+		if memory.readbyte(b) ~= 0 and n > 0 then
+			counts[b] = n <= #had and had:sub(1, n) or (n == #had + 1 and had .. lever or "?")
+		end
+	end
+	by_tick[now], by_tick[(now - 8) % 256] = counts, nil
+end
+local function begins(had, cmd) return had ~= nil and cmd:sub(1, #had) == had end
+M.TAPS = "0"                                        -- 22
+-- A command in the same digits; nil for what is none of three directions or more: a dash, buttons
+-- in between, 360 (the game reads it in a way of its own).
+local function spell(list)
+	if list == nil or #list < 3 then return nil end
+	if is_taps(list) then return M.TAPS end
+	if #list[1] ~= 1 or list[1][1] == "up" then return nil end
+	local cmd = ""
+	for i, e in ipairs(list) do
+		local lever = 0
+		for _, v in ipairs(e) do
+			if OPENS_BIT[v] then lever = lever + OPENS_BIT[v] elseif i < #list then return nil end
+		end
+		if lever == 0 then return nil end
+		cmd = cmd .. string.format("%x", lever)
+	end
+	return cmd
+end
+-- The command so, where the game has counted a beginning of it, or holds the Down of a 22.
+-- nil: the motion goes in as it is.
+function M.counted(list)
+	local cmd = spell(list)
+	if cmd == M.TAPS then
+		if lever_now() % 8 >= 4 then return cmd end
+		for _, had in pairs(counts) do if #had == 1 and tonumber(had, 16) % 8 >= 4 then return cmd end end
+		return nil
+	end
+	for b = BLOCK1, cmd and BLOCK12 or 0, 8 do
+		if begins(counts[b], cmd) or begins(before[b], cmd) then return cmd end
+	end
+	return nil
+end
+-- Whether all but its last direction is counted.
+function M.last_awaited(cmd)
+	for b = BLOCK1, BLOCK12, 8 do
+		if begins(counts[b], cmd) and #counts[b] == #cmd - 1 then return true end
+	end
+	return false
+end
+-- How long a motion is for the arm: two more, where its second direction may have to wait.
+function M.length(list)
+	return #list + (M.counted(list) and 2 or 0)
+end
+-- IS IT LOST, with its second direction `from` Ticks from now and every other one `each` Ticks
+-- behind the one before? The game goes on where it stands in the command. It gives up when the
+-- wait for the next direction is over (+4): nothing is read on that Tick, and on the one after the
+-- first is wanted again. One that waits for the button is left to run out. Now (from = 0) the first
+-- has to be in as well. Of 22 only the first Down can be, on that Tick.
+function M.loses(cmd, from, each)
+	if cmd == M.TAPS then return from == 0 and lever_now() ~= 0 or runs_out(from == 0 and 0 or 1) end
+	if from == 0 and string.format("%x", lever_now()) ~= cmd:sub(1, 1) then return true end
+	for b = BLOCK1, BLOCK12, 8 do
+		local n, out = counts[b] and #counts[b], memory.readbyte(b + 4) - 1
+		if begins(counts[b], cmd) then
+			if n == #cmd or (out >= math.max(from - 1, 0) and out <= from + (n - 1) * each) then return true end
+		elseif from == 0 and n == nil and begins(before[b], cmd) then return true end
+	end
+	return false
+end
+-- A LATER STEP OR A LAP, WHOSE COMMAND THE GAME HAS COUNTED THE BEGINNING OF. It is handed over
+-- at one go, two Ticks an entry: the first direction stays in until the next is not lost, or the
+-- nothing in front of a 22 does. Not for a step aimed at a touchdown: that one is placed to the
+-- Tick (sooner, below), unless its deadline lets it out.
+--   22, `from` its first Down: that one is not read on the Tick the wait ends, and behind two Downs
+-- of the answer before no other is until then.
+local function in_time(list)
+	local i = #list[1] == 0 and 1 or 0
+	local taps = is_taps(list)
+	local cmd = M.counted(taps and list or { unpack(list, i + 1) })
+	local charge = #list == i + 2 and #list[i + 1] == 1 and list[i + 1][1] == "back" and #list[i + 2] > 0
+	local function lost(n)
+		if charge then return waits(0x0604, i + 2 + 2 * n) end
+		if cmd == nil then return false end
+		if cmd == M.TAPS then
+			local what, left = memory.readword(BLOCK1), memory.readbyte(BLOCK1 + 4)
+			return what == 0x0202 and left == i + n + 1 or what == 0x0204 and left > i + n
+		end
+		return M.loses(cmd, i + 2 + 2 * n, 2)
+	end
+	local n = 0
+	while n < 7 and lost(n) do n = n + 1 end
+	if n == 0 or n == 7 then return list, 0 end
+	local out = { unpack(list) }
+	for _ = 1, n do table.insert(out, taps and 1 or i + 1, taps and {} or list[i + 1]) end
+	return out, taps and n or 2 * n
+end
 local function second_in_time(step)
 	if not runs_out(4) then return end
 	step.sequence[2] = step.sequence[3]
 	if runs_out(2) then step.sequence[1] = step.sequence[3] end
+end
+
+-- AIMED AT A TOUCHDOWN, a step cannot wait in front of its second direction: the button is placed on
+-- the landing. Where that direction would come as a wait for it ends, the list goes in sooner and the
+-- second stays in longer by as much: the button falls where it did. There are four places for it, two
+-- Ticks apart, and a wait spoils one of them. Several commands count the same first direction at once
+-- (Demitri has five behind Down) and which wait is the one's is not known, so all of them are kept
+-- clear of. Answers the list to hand over now and how many Ticks sooner that is, or nil: nowhere else,
+-- and not where the sooner one would be lost as well. The list of a later step has a Tick of nothing in
+-- front (`i`), which stands where it did.
+local function sooner(step)
+	local list, lead = step.sequence, step.lead or 0
+	local i = list[1] and #list[1] == 0 and 1 or 0
+	if step.after_air or (step.start_extra or 0) > 0 or lead <= 0 or #list < i + 3
+	   or memory.readbyte(P2_BASE + 0x38) == 0 or memory.readbyte(P2_BASE + 0x5C) ~= 0
+	   or seq_ticks_to_landing == nil then return nil end
+	local landing = seq_ticks_to_landing()
+	local ahead = landing and landing - lead
+	-- One entry more for every two Ticks ahead of its time: the same Tick of the landing is the
+	-- button's. One more a single Tick ahead, where the gate opened late, lands it on the next.
+	if ahead ~= 6 and ahead ~= 4 and ahead ~= 2 and ahead ~= 1 then return nil end
+	local n = math.ceil(ahead / 2)
+	local cmd = M.counted({ unpack(list, i + 1) })
+	if cmd == nil or cmd == M.TAPS or M.loses(cmd, i + 2, 2) then return nil end
+	for k = 0, n - 1 do
+		if not M.loses(cmd, ahead + i + 2 - 2 * k, 2) then return nil end
+	end
+	local out = { unpack(list) }
+	for _ = 1, n do table.insert(out, i + 2, list[i + 2]) end
+	return out, 2 * n
 end
 
 -- Ticks until the dummy can act after a guard in the air, from inside its stun;
@@ -2051,10 +2217,10 @@ end
 -- How long the first step is. guardCancel sizes its arm window from the
 -- motion's length, so it has to be asked about the compiled list, not about the
 -- stick name - they are no longer the same thing.
-function M.first_len(which)
+function M.first_len(which, plain)
 	local sched = M.schedule(which)
 	if sched == nil then return nil end
-	return #sched[1].sequence
+	return plain and #sched[1].sequence or M.length(sched[1].sequence)
 end
 
 -- What the first step would hold, for tests. NOT what guardCancel uses -
@@ -2424,8 +2590,13 @@ local function service_body(defender)
 		anchor = (now - 1) % 256
 	end
 
-	local step = pending[1]
+	local step = lets_go(pending[1])
+	pending[1] = step
 	if step.opens ~= nil then let_go_first(step, now) end
+	-- The list of a step aimed at a touchdown that goes in sooner, and how much (sooner).
+	local early, early_by = nil, 0
+	-- A step aimed at a landing that is let out by its deadline instead.
+	local deadline = false
 	if step.start_free then
 		-- A RANDOM START WAIT'S STEP ONE (see start_steps): counted from the
 		-- first tick the dummy can act, on the ground. $05 alone, not
@@ -2448,10 +2619,12 @@ local function service_body(defender)
 			-- read just before free_at. That is "not yet", not 255 Ticks later.
 			local _e = (now - step.free_at) % 256
 			if _e >= 128 or _e < _start then return end
-			-- 41236 after a guard on the ground: a Tick or two later in the random wait,
-			-- where its second direction would be lost to the wait the guard's Back began.
+			-- On the ground a command the game has counted the beginning of waits a Tick or
+			-- more behind the random wait, where it would be lost.
 			local e = step.sequence
-			if not _air and #e > 2 and e[1][1] == "back" and #e[2] > 0 and runs_out(2) then return end
+			local cmd = not _air and M.counted(e)
+			if cmd and M.loses(cmd, 2, 2) then return end
+			if not _air and #e == 2 and e[1][1] == "back" and #e[2] > 0 and waits(0x0604, 2) then return end
 		end
 	elseif CONNECT_TIMED[step.timing] then
 		local _ok
@@ -2505,7 +2678,9 @@ local function service_body(defender)
 		--         * 100000 + lead * 1000 + $5C * 10 + airborne
 		--   pc  = ticks_to_landing(), or 99 when it is nil
 		do
+			early, early_by = sooner(step)
 			local _lr = landing_ready(step)
+			_lr = _lr or early ~= nil
 			-- THE DEADLINE DOES NOT OVERTAKE THE AIM.
 			--
 			-- timing_missed exists for a landing that never comes - the step
@@ -2548,6 +2723,7 @@ local function service_body(defender)
 			if not _lr and timing_missed(step) then
 				_tm = (memory.readbyte(P2_BASE + 0x38) == 0)
 			end
+			deadline = not _lr and _tm
 			if _lr or _tm then
 				local _dbg = seq_debug
 				if _dbg ~= nil and _dbg.mark_write ~= nil then
@@ -2665,7 +2841,16 @@ local function service_body(defender)
 	-- it finished delivering, and `lead` is how far ahead of its own press this
 	-- step had to start - so adding it back gives press-to-press, which is what
 	-- the Wait row means.
-	log_wait(step, ((now - anchor) % 256) + (step.lead or 0))
+	-- A later step or a lap (in_time). Not the start a Random Start Wait holds, which has waited for
+	-- this above, and not one at the end of a guard in the air. One aimed at a touchdown cannot wait
+	-- (sooner); let out by its deadline, with no landing to wait for, it can.
+	local entries, later = step.sequence, 0
+	if early ~= nil then
+		entries, later = early, early_by
+	elseif step.start_free == nil and step.after_air == nil and (step.timing ~= TIMING_LANDING or deadline) then
+		entries, later = in_time(entries)
+	end
+	log_wait(step, ((now - anchor) % 256) + (step.lead or 0) + later)
 
 	table.remove(pending, 1)
 	M.first_waiting = false
@@ -2675,12 +2860,12 @@ local function service_body(defender)
 	rd_head = nil
 
 	M.steps_fired = M.steps_fired + 1
-	if step.let_go and #step.ahead > 0 then second_in_time(step) end
+	if step.let_go and #step.ahead > 0 then second_in_time(step) ; entries = step.sequence end
 	-- A Loop Steps lap is a run of its own. Its step one is queued only once
 	-- the last lap's last segment has been delivered (queue_input_sequence
 	-- waits for the slot), so nothing of that lap is resolved under this one.
 	if step.is_loop then inputOrientation.steps_begin() end
-	queue_input_sequence(defender, step.sequence)
+	queue_input_sequence(defender, entries)
 	-- Hand it to the tick hook rather than the frame path. Tagged after
 	-- queueing because queue_input_sequence builds the record; without this the
 	-- step would be walked at one entry per displayed frame, about 1.6 ticks

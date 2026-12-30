@@ -1,5 +1,6 @@
--- 41236 AFTER A GUARD ON THE GROUND (scripts/guardCancel.lua GA.back_waits / back_again,
--- actionSequenceRunner.lua runs_out), v11.7.45.
+-- 41236 AFTER A GUARD ON THE GROUND (scripts/guardCancel.lua GA.walk, actionSequenceRunner.lua
+-- counted, loses), v11.7.45 - and with the way v11.7.46 enters it, which is every command's whose
+-- beginning the game has counted (test_command_first_held.lua).
 --
 -- The guard holds Back, and Back is the command's first direction. The game counts one that
 -- is held, waits 14 to 19 Ticks for the second, reads nothing on the last of them and wants
@@ -126,7 +127,7 @@ end
 T.late = function(n)
 	local word, edge = rb(0xFF8B94) * 0x100 + rb(0xFF8B95), 0
 	for i = 0, 15 do if has(word, 2 ^ i) and not has(was, 2 ^ i) then edge = edge + 2 ^ i end end
-	ww(P2 + 0x122, word) ; ww(P2 + 0x126, edge)
+	ww(P2 + 0x122, word) ; ww(P2 + 0x126, edge) ; ww(P2 + 0x12A, word)
 	was = word
 	-- The lever as a number pad reads it. P2 is on the right and stays there: Back is the right.
 	local x = (has(word, 2) and 1 or 0) - (has(word, 1) and 1 or 0)
@@ -157,7 +158,7 @@ local function play(set, sc, shift)
 	scene = { at = 12 + shift, s = sc.s, over = sc.over or 14, push = sc.push, edge = sc.edge }
 	now, pad, was, log, cmd, due = 0, {}, 0, {}, { steps = { 4, 1, 2, 3 }, other = sc.other }, nil
 	for _, b in ipairs(CMD) do wb(b, 0) ; wb(b + 1, 0) ; wb(b + 4, 0) end
-	ww(P2 + 0x122, 0) ; ww(P2 + 0x126, 0)
+	ww(P2 + 0x122, 0) ; ww(P2 + 0x126, 0) ; ww(P2 + 0x12A, 0)
 	while scene.free == nil or now < scene.free + (sc.after or 3) do
 		T.step()
 		assert(now < 200, "the guard does not end")
@@ -176,8 +177,8 @@ local function with_waits(set, sc, shift, at, x, y)
 	local real = T.late
 	T.late = function(n)
 		real(n)
-		if n == at then for i, left in ipairs({ x, y }) do
-			wb(CMD[i], left > 0 and 2 or 0) ; wb(CMD[i] + 1, left > 0 and 2 or 0) ; wb(CMD[i] + 4, left)
+		if n == at - 1 then for i, left in ipairs({ x, y }) do
+			if rb(CMD[i]) == 2 and rb(CMD[i] + 1) == 2 then wb(CMD[i] + 4, left + 1) end
 		end end
 	end
 	play(set, sc, shift)
@@ -219,7 +220,7 @@ local function every(set, sc, step)
 		for i = 1, #list, step or 1 do
 			local x, y = list[i][1], list[i][2]
 			with_waits(set, sc, shift, at, x, y)
-			local m = motion(at + 1, scene.free - 1)
+			local m = motion(at, scene.free - 1):gsub("^5", "")
 			all = all + 1
 			if cmd[1] == scene.free - 1 and m == table.concat(cmd.steps) then ok = ok + 1
 			elseif #lost < 4 then lost[#lost + 1] = shift .. ":" .. x .. "/" .. y .. " " .. m .. " " .. tostring(cmd[1] and cmd[1] - scene.free) end
@@ -255,7 +256,7 @@ do
 	local u = {}
 	for k in pairs(t) do u[#u + 1] = k end
 	table.sort(u)
-	eq("待ち無し / 残り 12 のときの後ろの Tick 数 [長くなる残り]", table.concat(u, " | "), "1 1 [1 2] | 2 2 [2 3]")
+	eq("待ち無し / 残り 12 のときの後ろの Tick 数 [長くなる残り]", table.concat(u, " | "), "1 1 [1 2]")
 end
 
 -- ---------------------------------------------------------------------------
@@ -286,7 +287,9 @@ eq("アクションステップ", every({ guard_action = 11, action_sequences = 
 -- not asked any more.
 eq("後ろから始まる別のコマンドの待ちが、途中で切れる", every(COMMAND, { s = 2, other = { 4, 6 }, list = LONG }), full(1, LONG))
 eq("AG で終わるガード", every(COMMAND, { s = 2, push = 4, over = 20 }, 3), full(3))
-eq("P1 の攻撃が先に終わり、後ろを離した後", every(COMMAND, { s = 2, over = 6 }, 3), full(3))
+for _, over in ipairs({ 6, 12, 16, 20, 22 }) do
+	eq("P1 の攻撃が先に終わり、後ろを離した後 " .. over, every(COMMAND, { s = 2, over = over }, 3), full(3))
+end
 
 -- ---------------------------------------------------------------------------
 T.print("[5] 開始前のランダム待ち")

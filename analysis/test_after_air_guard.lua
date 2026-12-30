@@ -141,9 +141,11 @@ end
 T.late = function(n)
 	local word, edge = rb(0xFF8B94) * 0x100 + rb(0xFF8B95), 0
 	for i = 0, 15 do if has(word, 2 ^ i) and not has(was, 2 ^ i) then edge = edge + 2 ^ i end end
-	ww(P2 + 0x122, word) ; ww(P2 + 0x126, edge)
-	was = word
 	local right = rb(P2 + 0x0B) ~= 0             -- facing right: forward is the right
+	-- The held lever as the game keeps it, turned to the facing: 1 Back, 2 Forward (ROM 0x02218E).
+	ww(P2 + 0x122, (right and has(word, 1) ~= has(word, 2)) and word + (has(word, 1) and 1 or -1) or word)
+	ww(P2 + 0x126, edge)
+	was = word
 	for i, r in ipairs({ 0xFF89F0, 0xFF89F8 }) do
 		local b = ((i == 1) == right) and 1 or 2
 		local st, left, lev = rb(r), rb(r + 4) - 1, word % 16
@@ -293,6 +295,21 @@ do
 		else bad[#bad + 1] = y .. "/" .. vy .. " " .. m[2] .. ": " .. got .. " " .. motion(p2.land) end
 	end end end
 	eq("低い位置でガード、コマンド: 硬直の中から入れ始める", n .. (n < 12 and "  " .. table.concat(bad, " | "):sub(1, 300) or ""), "12")
+end
+-- The command begins with the Back the guard holds, on either side of P1.
+for _, side in ipairs({ "右", "左" }) do
+	local ok, all = 0, 0
+	for draw = 0, 5 do for shift = 0, 3 do
+		fresh({ counter_attack_stick = 9, after_air_guard = LAND }, { { 30 + shift, 11, "guard" } })
+		cmd.steps, cmd.draw = { 4, 1, 2, 3 }, draw
+		if side == "左" then                     -- the two change places
+			for i, b in ipairs({ P2, P1 }) do ww(b + 0x10, i == 1 and 0x250 or 0x2B0) ; wb(b + 0x0B, 2 - i) ; wb(b + 0x120, 2 - i) end
+		end
+		run(96)
+		all = all + 1
+		if cmd[1] == p2.land then ok = ok + 1 end
+	end end
+	eq("41236、ダミーが" .. side .. "側", ok .. "/" .. all, "24/24")
 end
 eq("カウンター・入力指定", four(with(LP, { guard_action = 8, after_air_guard = LAND }), 11, "land"), ZERO)
 eq("アクションステップ", four({ guard_action = 11, after_air_guard = LAND }, 11, "land"), ZERO)
