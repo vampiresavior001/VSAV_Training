@@ -168,6 +168,8 @@ gc_fires      = 0
 --   contact  the last Tick was a contact      hit      a hit connected this frame
 --   chance   the chance now standing is a guard's; taken: it was let through
 --   rise     a guard was seen this frame; out: on_guard() went out in this stun
+--   air      a contact this frame: true a guard in the air, false any other;
+--            entry: a chance was opened for it already (GA.air_chance)
 --   spent    the dummy has acted, so the next guard is the first again
 gc_guards = { n = 0, idle = 0, IDLE = 12, noted = {} }
 gc_held   = false     -- the chance now standing is a guard's, short of the count
@@ -215,7 +217,7 @@ function gc_guards.tick()
 		return
 	end
 	if _05 ~= 2 or memory.readbyte(0xFF8854) ~= 0xFF then    -- hit, or thrown
-		if g.stun ~= "hit" then g.hit = true end
+		if g.stun ~= "hit" then g.hit, g.air = true, false end
 		g.n, g.spent, g.stun, g.contact, g.out = 0, false, "hit", false, false
 		return
 	end
@@ -225,6 +227,7 @@ function gc_guards.tick()
 	if (_at and not g.contact) or g.stun ~= "guard" then
 		if g.spent and not g.waiting() then g.n = 0 end
 		g.spent, g.n = false, g.n + 1
+		g.air = memory.readbyte(0xFF8838) ~= 0
 	end
 	g.contact, g.stun = _at, "guard"
 end
@@ -253,6 +256,7 @@ function gc_guards.after_load(slot)
 	g.n, g.idle, g.stun, g.contact = s.n or 0, s.idle or 0, s.stun, s.contact
 	g.taken, g.out, g.spent = s.taken, s.out, s.spent
 	g.rise, g.hit, gc_held = false, false, false
+	g.air, g.entry = nil, nil
 end
 
 local gc_rolled_for = -1
@@ -312,7 +316,7 @@ gc_entry_was_guard = false
 function gc_note_stun_entry(_guarded)
 	gc_opportunity = gc_opportunity + 1
 	gc_entry_was_guard = _guarded
-	gc_guards.chance = _guarded
+	gc_guards.chance, gc_guards.entry = _guarded, true
 end
 function gc_note_block_rise()
 	gc_guards.rise = true
@@ -1256,7 +1260,11 @@ local HS_0C_REARM = 10
 -- the same arithmetic the game runs, not a fit to one character's numbers.
 -- Returns nil when the object is not on a descending path, which is the signal
 -- to fall back on the animation-timer rule.
-local function ticks_to_landing()
+--
+-- after_guard: from where a guard in the air leaves the dummy, still in its stun.
+-- The game sets that speed at the end of it, the same for everyone: one dot a
+-- Tick up, and $4c at -0.40625 (0x0252A4 / 0x0252AC).
+local function ticks_to_landing(after_guard)
 	local function _sdw(_a)
 		local _v = memory.readdword(_a)
 		if _v >= 2147483648 then _v = _v - 4294967296 end
@@ -1265,6 +1273,7 @@ local function ticks_to_landing()
 	local _y  = _sdw(0xFF8814)
 	local _vy = _sdw(0xFF8844)
 	local _ay = _sdw(0xFF884C)
+	if after_guard then _vy, _ay = 0x10000, -0x6800 end
 	local _g  = memory.readword(0xFF883A)
 	if _g >= 32768 then _g = _g - 65536 end
 	-- ALREADY ON THE FLOOR MEANS THERE IS NO LANDING TO PREDICT.
@@ -2656,6 +2665,10 @@ local function assert_input_bits(_lev, _btn)
 	-- menu opens - "the menu ends the run, it does not pause it" would quietly
 	-- become "it pauses it".
 	if globals ~= nil and globals.show_menu == true then return end
+	-- A told lever, so this Tick's Back is not the guard's, and a tap that was
+	-- told goes on (GA.ag_reaim, below).
+	GA.ag_own = false
+	if GA.ag_kept then memory.writebyte(0xFF89F8, 4); GA.ag_kept = nil end
 	inject_guard = true
 	-- ALWAYS write the base address, even when there is no button.
 	--
@@ -2710,11 +2723,48 @@ end
 -- Called first in the Tick hook, so a reversal's own input that Tick still
 -- goes in after it and wins. Only a decision from this frame or the one
 -- before counts: a frame that ran no guard (a playback, the menu) leaves none.
+--
+-- AND THE GUARD'S BACK IS NEVER A TAP OF A BACK DASH (user, 2026-12-30: two
+-- light attacks whiffed in front of an All Guard dummy, and it dashed back).
+-- The game counts Back, neutral, Back, each within 12 Ticks of the last
+-- (0x02A4C8, P2+$1F8: 2 = Back held, 4 = let go), and the guard presses Back
+-- when an attack comes near and lets go when it ends - two attacks in a row
+-- are the two taps. So
+--   a tap the guard began is taken back once the guard lets go (4 -> 0), and
+--   the guard's Back does not finish a tap that something else began.
+-- What a sequence tells keeps counting: told Back on a tap the guard began
+-- makes it the sequence's own, and assert_input_bits puts a tap back that was
+-- dropped here on the same Tick (GA.ag_kept).
+-- Whose Back it is: the guard's on the frame it held it and the next one (a
+-- Tick can still read the pad of the frame before), unless a sequence wrote
+-- the pad (told_f, controller.lua) or this Tick's lever (assert_input_bits).
 function GA.ag_reaim()
-	local _g = globals ~= nil and globals.ag_back or nil
-	if _g == nil or emu.framecount() - (_g.f or 0) > 1 then return end
+	local _n = emu.framecount()
+	local _st = memory.readbyte(0xFF89F8)
+	GA.ag_kept = nil
+	if _st == 2 then
+		if GA.ag_st ~= 2 then GA.ag_tap = GA.ag_own
+		elseif not GA.ag_own then GA.ag_tap = false end
+	elseif _st == 4 and GA.ag_tap then
+		memory.writebyte(0xFF89F8, 0)
+		_st = 0
+	end
+	GA.ag_st = _st
+
 	local _back = (memory.readbyte(0xFF880B) == 0) and 0x01 or 0x02
-	assert_input_bits(_back + (_g.down and 0x04 or 0), 0)
+	local _g = globals ~= nil and globals.ag_back or nil
+	if _g ~= nil and _n - (_g.f or 0) <= 1 then
+		assert_input_bits(_back + (_g.down and 0x04 or 0), 0)
+	end
+
+	local _d = _n - (globals ~= nil and globals.ag_back_f or -9)
+	local _p2 = player_objects ~= nil and player_objects[2] or nil
+	local _t = _n - (_p2 ~= nil and _p2.told_f or -9)
+	GA.ag_own = (_d == 0 or _d == 1) and not (_t == 0 or _t == 1)
+	if GA.ag_own and _st == 4 and memory.readbyte(P2_INPUT_WORD + 1) % (_back * 2) >= _back then
+		memory.writebyte(0xFF89F8, 0)
+		GA.ag_kept = true
+	end
 end
 
 -- GALLON'S BEAST CANNON TURNS AFTER A GUARD CANCEL (menu.lua bc_turn_items;
@@ -3380,7 +3430,8 @@ local function dash_cancel_reverse_bits()
 	end
 	local _s = globals and globals.dummy and GA.stick()
 	local _rev = DASH_CANCEL_REVERSE[_s]
-	if _rev == nil then return nil end
+	-- With no button it goes in behind the dash instead (GA.rev_alone).
+	if _rev == nil or GA.dash_alone() then return nil end
 	local _lev = entry_to_bits({ _rev })
 	return _lev
 end
@@ -3788,6 +3839,24 @@ seq_ticks_to_landing = ticks_to_landing
 -- same move, seen from two clocks.
 seq_dash_cancel_reverse = DASH_CANCEL_REVERSE
 
+-- A DASH WITH NO BUTTON WAITS FOR NOTHING (user, 2026-12-30). Button Wait and
+-- Random Delay are the button's. With none chosen they moved the dash's second tap,
+-- by the Auto number on the shipped setting, and the game gives up on a dash whose
+-- second tap is late: after a hit, on a wake-up, and for a back dash after a guard
+-- too, it came out late or never, and a dash cancel never. Specified only: the Wait
+-- of an Action Steps step is the step's own.
+function GA.dash_alone()
+	local _ga = globals and globals.dummy and globals.dummy.guard_action
+	return (_ga == 'reversal' or _ga == 'counter')
+	       and is_plain_dash() and GA.button() == "none"
+end
+
+-- What a dash cancel with no button still has to do: the reverse direction, held
+-- until the dash is over (actionSequenceRunner, park_rev). nil for anything else.
+function GA.rev_alone()
+	return GA.dash_alone() and DASH_CANCEL_REVERSE[GA.stick()] or nil
+end
+
 local function dash_attack_ticks()
 	local _s = globals and globals.dummy and GA.stick()
 	local _field = DASH_AUTO_FIELD[_s]
@@ -3798,6 +3867,7 @@ local function dash_attack_ticks()
 end
 
 local function kd_delay_ticks()
+	if GA.dash_alone() then return 0 end
 	local _d = globals and globals.options and globals.options.gc_delay
 	local _ga = globals and globals.dummy and globals.dummy.guard_action
 	-- THE CEILING (v11.7.21.2). The menu stopped at 50 while this stopped at
@@ -5310,7 +5380,8 @@ memory.registerexec(0x02211A, function()
 	-- be gone. So a dummy turning round or in a proximity block is waited for,
 	-- tick by tick, and one that has been hit or has blocked again ($05 non-zero)
 	-- drops it - that is a new chance, with a request of its own.
-	if GA.csp_due ~= nil and run_one_frame_special_ref ~= nil then
+	if type(GA.csp_due) == "string" then GA.csp_landed() end
+	if type(GA.csp_due) == "number" and run_one_frame_special_ref ~= nil then
 		local _now = memory.readbyte(0xFF8081)
 		local _left = (GA.csp_due - _now) % 256
 		if _left == 0 or _left > 128 then
@@ -5467,6 +5538,8 @@ memory.registerexec(0x02211A, function()
 			fast_press_lg = nil
 			fast_press_q = {}
 			kd_set_motion_done(true)
+			actionSequenceRunnerModule.park_rev(GA.rev_alone(),
+				memory.readbyte(0xFF8081), globals.dummy.guard_action)
 			return
 		elseif _dlg > fast_press_off + _phold + 1 then
 			-- The free tick never arrived where it was expected. Let it go
@@ -6197,6 +6270,9 @@ memory.registerexec(0x02211A, function()
 			if actionSequenceRunnerModule.pending_count() == 0 then
 				actionSequenceRunnerModule.rev_clear()
 			end
+			-- After it: a reverse no button is to follow has nothing pending behind it.
+			actionSequenceRunnerModule.park_rev(_s0.seq_rev_alone,
+				memory.readbyte(0xFF8081), globals.dummy.guard_action)
 			_d0.pending_input_sequence = nil
 		end
 		-- STEP ONE'S Hold, COLLECTED ONCE ITS RECORD IS GONE.
@@ -6338,6 +6414,7 @@ memory.registerexec(0x02211A, function()
 	-- delivery below and the free-1 signature, so the slot sat parked at
 	-- current_frame 1 and the frame path put the button on free-3/-2.
 	if not _seq.hold_last and not _seq.kd_tick then return end
+	if _seq.lost_on ~= nil then GA.back_again(_seq) end
 
 	-- THE MOTION IN FRONT OF THE BUTTON, ONE ENTRY PER TICK, ON THE $1a7 CLOCK.
 	--
@@ -6469,8 +6546,9 @@ memory.registerexec(0x02211A, function()
 			if _step == _len then
 				-- Direction now, button on the next tick - the free tick, where
 				-- her input window finally is. Handed to the same deferred path
-				-- the normals use.
-				assert_input_bits(_plev, 0)
+				-- the normals use. A dash with no button has its second tap there
+				-- instead: the game takes no dash from it a tick sooner.
+				assert_input_bits(GA.dash_alone() and 0 or _plev, 0)
 				fast_press_lg  = memory.readbyte(0xFF8081)
 				fast_press_fref = facing_for_input()
 				GA.fast_press_raw = GA.pending_raw()
@@ -8396,6 +8474,7 @@ function GA.specified_extras(_o, _rd)
 	elseif type(_li) == "number" and _li > 2 then
 		_o.lever = BUTTON_LEVER_DIR[_li]
 	end
+	if GA.dash_alone() then _o.delay = 0 end
 	return _o
 end
 
@@ -8439,12 +8518,14 @@ function GA.specified_lap()
 	-- auto_dash) instead of the arm's, and the two disagree. So the lap keeps the
 	-- arm's own delay - kd_delay_ticks already holds the Auto number for it - and
 	-- puts the button one tick after the reverse instead of two.
-	if _o.rev ~= nil then
-		_o.auto_dash = nil
-		_o.delay_extra = nil
-		_o.rev_ticks = 1
-	end
+	GA.cancel_as_armed(_o)
 	return actionSequenceRunnerModule.specified_lap(_mk, _o)
+end
+function GA.cancel_as_armed(_o)
+	if _o.rev == nil then return end
+	_o.auto_dash = nil
+	_o.delay_extra = nil
+	_o.rev_ticks = 1
 end
 
 -- RANDOM START WAIT FOR THE GUARD ACTIONS THE ARM PLACES (user, 2026-10-02).
@@ -8466,7 +8547,10 @@ end
 -- after the motion (kd_delay_ticks - Guard Action Delay, or step one's Wait),
 -- whether the direction stays down while it waits (kd_holds_direction), the
 -- dash cancel's reverse, and the button lever row.
-function GA.rsw_defer()
+--
+-- _start: After Air Guard, "air" or "land" (GA.air_start). No arm stands behind
+-- that one, so a draw of 0 goes to the runner as well.
+function GA.rsw_defer(_start)
 	local _w = GA.rsw_draw()
 	local _ga = globals.dummy.guard_action
 	-- Step one's own Random Delay (v11.7.21.1) is drawn here too, on the same
@@ -8477,8 +8561,9 @@ function GA.rsw_defer()
 		actionSequenceRunnerModule.prepick("reversal")
 		_w = _w + actionSequenceRunnerModule.draw_first_delay("reversal")
 	end
-	if _w <= 0 then return false end
+	if _w <= 0 and _start == nil then return false end
 	local _o = {
+		start = _start,
 		wait = _w,
 		adj = kd_press_base() - 1,
 		delay = kd_delay_ticks(),
@@ -8489,6 +8574,7 @@ function GA.rsw_defer()
 	-- row is Specified's too (GA.specified_extras).
 	if _ga ~= 'sequence' then
 		GA.specified_extras(_o, GA.btn_rd or 0)
+		if _start ~= nil then GA.cancel_as_armed(_o) end
 	end
 	local _done = false
 	if _ga == 'sequence' then
@@ -8506,6 +8592,147 @@ function GA.rsw_defer()
 	end
 	debugKnockdownModule.mark_write("rsw_defer", _w, _done and 1 or 0)
 	return _done
+end
+
+-- AFTER AIR GUARD (user, 2026-12-30: a counter after a guard in the air).
+--
+-- A guard in the air opens nothing the arms above read: not the GC window ($158),
+-- not the push block's ($1AB), not the reversal's ($174). So the dummy answered
+-- none, whatever Guard Action Type said. With the row on, that guard is a chance
+-- like any other - Random Guard Action %, Guards Before Action and Random Start
+-- Wait apply as they do on the ground - and the same action goes out
+--
+--   In the Air   on the first Tick the dummy can act, before it lands
+--   On Landing   on the Tick it is back on the ground
+--
+-- Where a move cannot be done, the game does not do it; nothing here asks. An
+-- input list goes to the runner, which aims it from inside the guard's stun. The
+-- two kinds that are no input wait in GA.csp_due, because whatever calls off what
+-- the dummy had planned clears that already (a state load, a grab, Quick
+-- Recording, the character select):
+--
+--   a recording          "air" or "land", started on the first frame it is so
+--   Character Specific   "land" on both settings: a ground move is written into
+--                        memory, and only while the dummy stands or walks
+--
+-- Guard Cancel, Push Block and PB Recording answer a guard on the ground only.
+GA.AIR_KIND = {
+	["reversal"] = "input", ["counter"] = "input", ["sequence"] = "input",
+	["recording on reversal"] = "take", ["recording on counter"] = "take",
+	["Character Specific Reversal"] = "move", ["Character Specific Counter"] = "move",
+}
+
+-- "air" or "land" on the frame a guard in the air is seen and the row answers it,
+-- nil on every other. A contact of any kind ends what still waited from the guard
+-- before it.
+function GA.air_chance()
+	local _air, _counted = gc_guards.air, gc_guards.entry
+	gc_guards.air, gc_guards.entry = nil, nil
+	if _air == nil then return nil end
+	if type(GA.csp_due) == "string" then GA.csp_due = nil end
+	if GA.air_run then
+		if _air then actionSequenceRunnerModule.break_off(player_objects[2]) else GA.clear_queue(player_objects[2]) end
+		if actionSequenceRunnerModule.waits_after_air() ~= nil then actionSequenceRunnerModule.cancel() end
+	end
+	GA.air_run, GA.air_take = false, false
+	local _v = globals.options ~= nil and globals.options.after_air_guard or 1
+	if not _air or _v == 1 or GA.AIR_KIND[globals.dummy.guard_action] == nil then return nil end
+	-- Seen late, after a playback that had the dummy: that stun is over.
+	if memory.readbyte(0xFF8805) ~= 2 then return nil end
+	-- A hit guarded inside the stun of the one before it is a chance of its own.
+	if not _counted then
+		gc_note_stun_entry(true)
+		gc_guards.entry = nil
+	end
+	return (_v == 2) and "air" or "land"
+end
+
+-- The chance was let through.
+function GA.air_start(_start)
+	local _kind = GA.AIR_KIND[globals.dummy.guard_action]
+	-- The step this guard broke into, if one was going in (an answer's own: break_off).
+	local _q = player_objects[2].pending_input_sequence
+	if _q ~= nil and not _q.broken_off then GA.clear_queue(player_objects[2]) end
+	if _kind == "input" then
+		GA.btn_rd = GA.btn_rd_roll()
+		GA.air_run = GA.rsw_defer(_start)
+		if GA.air_run then
+			gc_fires = gc_fires + 1
+			debugKnockdownModule.mark_write("gc_fire", gc_opportunity % 256,
+				(globals.options and globals.options.gc_freq) or -1)
+		end
+		return
+	end
+	csp_pending = false
+	GA.csp_from = nil
+	GA.csp_wait = (_kind == "move") and GA.rsw_draw() or nil
+	GA.csp_due = (_kind == "move") and "land" or _start
+end
+
+-- Every frame: a recording that waits for the dummy to be free. Its Random Start
+-- Wait is its own (macro.lua) and begins here. And an input list that has gone in,
+-- button and all, is the runner's like any other: the next contact leaves it be.
+function GA.air_play()
+	if GA.air_run and player_objects[2].pending_input_sequence == nil
+	   and actionSequenceRunnerModule.waits_after_air() == nil then GA.air_run = false end
+	local _w = GA.csp_due
+	if type(_w) ~= "string" or GA.AIR_KIND[globals.dummy.guard_action] ~= "take"
+	   or memory.readbyte(0xFF8805) ~= 0
+	   or (_w == "land" and memory.readbyte(0xFF8838) ~= 0) then return end
+	GA.csp_due = nil
+	GA.air_take = (_w == "land")
+	if not globals.macroLua.playing and not globals.macroLua.starting then
+		globals.macroLua.playcontrol()
+	end
+end
+
+-- Every Tick: a Character Specific move that waits for the ground, and then for
+-- its Random Start Wait. The hook writes it on the Tick this names.
+function GA.csp_landed()
+	local _06 = memory.readbyte(0xFF8806)
+	if GA.AIR_KIND[globals.dummy.guard_action] ~= "move"
+	   or memory.readbyte(0xFF8805) ~= 0 or (_06 ~= 0x00 and _06 ~= 0x04) then return end
+	local _now = memory.readbyte(0xFF8081)
+	GA.csp_from = GA.csp_from or _now
+	if (_now - GA.csp_from) % 256 >= (GA.csp_wait or 0) then
+		GA.csp_due, GA.csp_from, GA.csp_wait = _now, nil, nil
+	end
+end
+
+-- An answer waits for the landing, so the Pose does not jump the dummy off the
+-- ground it is meant for (dummyNeutral.lua).
+function GA.stay_down()
+	if GA.air_take and globals.macroLua.starting ~= true then GA.air_take = false end
+	return GA.csp_due == "land" or GA.air_take == true
+	       or (GA.air_run == true and actionSequenceRunnerModule.waits_after_air() == "land")
+end
+
+-- A COMMAND THAT BEGINS WITH BACK, AFTER A GUARD ON THE GROUND (41236). The guard's own
+-- Back has counted as its first direction, so the game is waiting for the second already,
+-- and a second first read on the last Tick of that wait or on the one after it is lost, the
+-- whole command with it (runs_out in actionSequenceRunner.lua). On those Ticks Back goes in
+-- again, and the frame path gives the second once more. The button does not wait for it:
+-- the last direction is in Ticks ahead.
+--   From the tick hook: at a frame's end 0xFF8081 may have moved on before the waits have.
+-- Asked there, the game still lost 11 of the 35 it had lost without this.
+function GA.back_waits(_q)
+	local _s = _q ~= nil and _q.blk_hold and not _q.kd_tick and _q.sequence
+	if _s and #_s > 2 and #_s[1] == 1 and _s[1][1] == "back" and #_s[2] > 0 then _q.lost_on = {} end
+end
+function GA.back_again(_q)
+	local _lg, _lev = memory.readbyte(0xFF8081), memory.readbyte(P2_INPUT_WORD + 1) % 16
+	local _back = (facing_for_input(false) == 0) and 0x01 or 0x02
+	if actionSequenceRunnerModule.runs_out(0) then
+		_q.lost_on[_lg], _q.lost_on[(_lg + 1) % 256] = true, true
+	end
+	if _lev == _back then
+		_q.back_in = true
+	elseif _q.back_in and _q.lost_on[_lg] then
+		assert_input_bits(_back, 0)
+		_q.current_frame = 2
+	elseif _q.back_in then
+		_q.lost_on = nil                         -- the second is in
+	end
 end
 
 local function guardCancelCheck(run_dummy_input, macroLua_funcs)
@@ -8551,11 +8778,13 @@ local function guardCancelCheck(run_dummy_input, macroLua_funcs)
 		actionSequenceRunnerModule.cancel()
 	end
 	-- A Character Specific poke waiting out its Random Start Wait belongs to
-	-- that guard action; switched away, it does not go off.
-	if GA.csp_due ~= nil
-	   and globals.dummy.guard_action ~= 'Character Specific Reversal'
-	   and globals.dummy.guard_action ~= 'Character Specific Counter' then
-		GA.csp_due = nil
+	-- that guard action; switched away, it does not go off. Nor does a recording
+	-- that waits after an air guard (GA.air_play).
+	if GA.csp_due ~= nil then
+		local _kind = GA.AIR_KIND[globals.dummy.guard_action]
+		if _kind ~= "move" and (_kind ~= "take" or type(GA.csp_due) ~= "string") then
+			GA.csp_due = nil
+		end
 	end
 
 	-- GUARD = PUSH BLOCK IS NOT A GUARD ACTION.
@@ -8572,7 +8801,8 @@ local function guardCancelCheck(run_dummy_input, macroLua_funcs)
 	-- shouldGC() here made every setting behave as 100%, and why one draw per
 	-- stun span reads low on a blockstring. service_held_reversal ran at the
 	-- top of this function, so the three arm latches are up to date here.
-	local _arm_now = (arm_edge or hs_arm_edge or BLK.edge)
+	local _air = GA.air_chance()
+	local _arm_now = (arm_edge or hs_arm_edge or BLK.edge or _air ~= nil)
 	local should_perform = gc_should_perform(_arm_now)
 	if _arm_now and not should_perform then
 		-- Refused, so the opportunity is spent. Leaving it latched is what let
@@ -8616,6 +8846,11 @@ local function guardCancelCheck(run_dummy_input, macroLua_funcs)
 			(last_dummy_dict and last_dummy_dict[globals.current_frame]
 			 and last_dummy_dict[globals.current_frame - 1]) and 1 or 0)
 	end
+
+	-- Ahead of the two returns below: a chance let through goes on waiting for the
+	-- dummy to be free, whatever the frames until then say.
+	if _air ~= nil and should_perform then GA.air_start(_air) end
+	GA.air_play()
 
 	if not should_perform and not _pb_guard then return {} end
 
@@ -9019,6 +9254,7 @@ local function guardCancelCheck(run_dummy_input, macroLua_funcs)
 						_after.hs_tick_lg = memory.readbyte(0xFF8081)
 					end
 				end
+				GA.back_waits(_after)
 			end
 			BLK.edge = false
 			debugKnockdownModule.mark_write("arm_result",

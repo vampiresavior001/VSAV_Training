@@ -1374,6 +1374,23 @@ local guards_before_action_item = integer_menu_item("Guards Before Action", trai
   .. "After a hit and on wake-up the count holds nothing back.")
 guards_before_action_item.is_disabled = function() return training_settings.guard_action == 1 end
 
+-- AFTER AIR GUARD (user, 2026-12-30). A guard in the air opens none of the windows
+-- a guard on the ground does, so a guard action never answered one. The row says
+-- whether it does, and where: guardCancel.lua, GA.air_chance.
+local after_air_guard_item = list_menu_item("After Air Guard", training_settings,
+      "after_air_guard", { "No Action", "In the Air", "On Landing" }, 1,
+  "Whether Guard Action Type also answers a guard in the air.\n"
+  .. "No Action: it does not.\n"
+  .. "In the Air: on the first Tick the dummy can act, before it lands. What the\n"
+  .. "character cannot do in the air does not come out.\n"
+  .. "On Landing: on the first Tick back on the ground.\n"
+  .. "Char. Specific: once the dummy stands after the landing, on both.")
+-- Guard Cancel and the push blocks answer a guard on the ground only.
+after_air_guard_item.is_disabled = function()
+  local _ga = training_settings.guard_action
+  return _ga == 1 or _ga == 2 or _ga == 3 or _ga == 10
+end
+
 -- RANDOM START WAIT (user, 2026-10-02). One setting, two rows: here under the two
 -- rows above - whether it acts is drawn first, then how long it
 -- waits - and on the Recording tab under Loop Interval. Same property, so the
@@ -2310,7 +2327,7 @@ return {
               "Specify an input to be performed after the dummy hurt, block,\nor wakeup.",
               "USE AT YOUR OWN RISK (OFTEN CRASHES).\nA character specific special move, after the dummy blocks or is hit.",
               "Specify an action to be performed after the dummy blocks or is hit.\nSame timing machinery as Reversal, minus the wake-up.",
-              "A recording will be played after the dummy guards or is hurt on the ground.\nNot after an air guard, an air hit, a knockdown or a throw.\nThe recording played can be set in the 'Recording' tab.\nThis can be specified or random.",
+              "A recording will be played after the dummy guards or is hurt on the ground.\nNot after an air hit, a knockdown or a throw. After Air Guard says what\nhappens after a guard in the air.\nThe recording played can be set in the 'Recording' tab.\nThis can be specified or random.",
               "After it guards, the dummy does the push block set in Push Block Type (none if\nthat is None), then a recording is played.\nAfter it is hurt or wakes up, the recording is played without a push block.\nThe recording played can be set in the 'Recording' tab.\nThis can be specified or random.",
               "Runs the list of steps set in 'Reversal Action Steps', in order.\nEach step is one action and one answer to when it starts.\nThe first step's Wait replaces Button Wait, so that row is off.",
               -- 12, Reversal - Action Patterns. Without it the row fell back to
@@ -2322,6 +2339,7 @@ return {
             -- Pit of Blame is not: it is Anakaris's, alongside any guard action.
             indent(1, guard_action_frequency_menu_item),
             indent(1, guards_before_action_item),
+            indent(1, after_air_guard_item),
             indent(1, dummy_random_start_wait_item),
             indent(1, counter_attack_stick_menu_item),
             indent(1, counter_attack_button_menu_item),

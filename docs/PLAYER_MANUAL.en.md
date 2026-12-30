@@ -6,7 +6,7 @@ This guide explains how to use VSAV_Training, a Vampire Savior training mode for
 
 This guide uses **PB (Push Block)**, matching the English UI. Menu options are shown by their on-screen names, such as `Show PB Counter`.
 
-For **v11.7.44 / Fightcade 2's FBNeo / Japanese `vsavj` (970519 Japan)**. Installation instructions are for Windows. Unless stated otherwise, you control P1 and the dummy is P2.
+For **v11.7.45 / Fightcade 2's FBNeo / Japanese `vsavj` (970519 Japan)**. Installation instructions are for Windows. Unless stated otherwise, you control P1 and the dummy is P2.
 
 [New here? Start with installation](#02-install) · [Practice defense: PB / GC](#sasquatch-pb-tutorial) · [Test offense: wake-up pressure](#wakeup-pressure-drill) · [Scope and verification](#verification-scope)
 
@@ -107,6 +107,7 @@ The distinction is **the precision of reproduced actions and the detail availabl
 | Test combos and pressure strings | Dummy stance, blocking and health recovery; `Guard = After Hit Guard` to check that a combo connects | `Dummy`, `Gauge`, [4.1](#dummy-guard-mode) |
 | Check whether chains and links connected, and their windows | Chain Trainer | [11.7](#chain-trainer) |
 | Find out which gap in a string the dummy can break through | `Guards Before Action` | [4.2](#guards-before-action) |
+| Find out whether the dummy can break through a jump attack or an air chain | `After Air Guard` | [4.2](#after-air-guard) |
 | Check the timing of wake-up pressure | Dummy counter actions, Meaty Timing | [Wake-up pressure drill](#wakeup-pressure-drill) |
 | Measure how long a setup takes | Action Timeline | [11.5](#action-timeline) |
 | Retry the same situation | Save and restore a state | [5.5](#save-state) |
@@ -689,7 +690,24 @@ Here the cursor is on `Guard Action Type`: the `Random Guard Action %` row below
 
 With some `Guard` settings the count rarely gets to 2: `First Guard Only` takes the second hit, and with `Push Block (All …)` the push block on the first hit tends to end the string.
 
-**`Random Start Wait` varies when the response starts.** It is in Ticks, 0–60, directly under `Guards Before Action`. Each execution draws an integer from 0 up to the setting; the same value can occur consecutively. `0` adds no wait from this setting and preserves the timing set elsewhere. Button Wait and each step's Wait or Random Delay still apply.
+<a id="after-air-guard"></a>
+**`After Air Guard` lets the dummy respond after a guard in the air as well.** It is directly under `Guards Before Action`. What the dummy does is chosen with `Guard Action Type`, as on the ground.
+
+| Setting | What the dummy does |
+|---|---|
+| `No Action` (the default) | Does not respond after guarding in the air, not even once it has landed |
+| `In the Air` | Responds on the first Tick it can act in the air |
+| `On Landing` | Responds on the first Tick back on the ground |
+
+- With `In the Air`, air specials come out too. Choose them by motion and button in the two `Specified` types, or by name in `Reversal - Action Steps`. A motion that does not fit into the blockstun (such as `720`) comes out that much later.
+- What the character cannot do in the air does not come out with `In the Air` (a dash, for a character with no air dash). Right after a guard close to the ground, the game also refuses air normals and some air specials (such as Demitri's Chaos Flare and Zabel's Death Hurricane).
+- A recording starts in the next frame. Both `Char. Specific` types wait until the dummy has landed and stands, whichever setting you choose.
+- `Random Start Wait` and `Button Wait` count from the first Tick of the response. Hits guarded in the air also count toward `Guards Before Action`.
+- `Guard Cancel`, `Push Block` and `PB Recording` respond only to guards on the ground. With these three, and with `None`, the row is hidden.
+
+**To find out whether the dummy can break through a jump attack or an air chain**, set `Pose = Up` and `Guard = All Guard`, so that the dummy jumps and guards in the air.
+
+**`Random Start Wait` varies when the response starts.** It is in Ticks, 0–60, below `Guards Before Action`. Each execution draws an integer from 0 up to the setting; the same value can occur consecutively. `0` adds no wait from this setting and preserves the timing set elsewhere. Button Wait and each step's Wait or Random Delay still apply.
 
 It applies to every Reversal and Counter Attack type (Specified, Char. Specific, Recording, Action Steps, Action Patterns) and to each `Loop Steps` pass. Guarding, Push Block, guard cancel and throw tech never wait. **A response whose initial draw is above 0 begins its input once the dummy can act.** Even with a small draw, the motion takes time to enter, so the move does not necessarily activate exactly that many Ticks later than it would without the random wait.
 
@@ -703,7 +721,7 @@ The row is hidden for `None`, `Guard Cancel` and `Push Block`. It shares its set
 | `Reversal - Specified` | Specifies a motion and button after blocking, being hit or waking up |
 | `Counter Attack - Specified` | Specifies an action after blocking or being hit, excluding wake-up |
 | `Reversal - Recording` | Plays a recording after blocking, being hit or waking up |
-| `Counter Attack - Recording` | Plays a recording after blocking or being hit on the ground, but not after an air guard, an air hit, a knockdown or a throw |
+| `Counter Attack - Recording` | Plays a recording after blocking or being hit on the ground, but not after an air hit, a knockdown or a throw. [`After Air Guard`](#after-air-guard) decides what happens after a guard in the air |
 | `PB Recording` | After blocking, performs the push block chosen in `Push Block Type (PB Recording)`, then plays a recording. While that row is `None` (the default), no push block is performed. Also plays the recording after being hit or waking up, without a push block |
 | `Reversal - Action Steps` | Runs the edited sequence of steps |
 | `Reversal - Action Patterns` | Selects and runs a checked saved pattern |
@@ -711,8 +729,6 @@ The row is hidden for `None`, `Guard Cancel` and `Push Block`. It shares its set
 | `Counter - Char. Specific` | Legacy character-specific response with an on-screen crash warning; prefer Specified or Steps for ordinary practice |
 
 **`Push Block Type` turns orange while it is `None`.** This applies to the `Push Block Type` row of both `Push Block` and `PB Recording`. With the cursor on `Guard Action Type` or that row, the right side of the bottom line reads `Push Block Type is None: no push block.` The row does not turn orange while `Guard` is `Push Block (All …)`, because that setting does the push block itself.
-
-**The dummy never responds after guarding in the air, whichever type you choose.** Nothing comes out after it lands, either.
 
 **Move and strength for Char. Specific (character-specific moves).** Both `Char. Specific` types use `P2 Reversal List` for the move and `Reversal Strength` (`Light` / `Medium` / `Heavy` / `ES`) for its strength. Throws cannot be done with `Light`. Use `ES` for EX moves. With `ES`, Morrigan's `Valkyrie Turn` is the same as `Light`.
 
@@ -755,10 +771,11 @@ With `Reversal - Specified` and `Counter Attack - Specified`, three rows, in add
 | `Button Wait` | The wait between the motion and the button press, in Ticks, up to 60. `Auto` is offered only for a dash and uses character-specific attack timing |
 | `Random Delay` | The indented row under `Button Wait`. Every reversal or counter draws a fresh number from 0 up to the setting and adds it to `Button Wait` (0–60; 0 is off) |
 
-`Button Wait` and `Random Delay` delay only the button press: for a dash into an attack, the dash itself is not delayed. `Random Start Wait` ([4.2](#dummy-guard-action)) delays the whole response instead, and the two can be combined.
+`Button Wait` and `Random Delay` delay only the button press: for a dash into an attack, the dash itself is not delayed. A dash with `Button = None` always comes out at the earliest Tick, whatever the two rows say. `Random Start Wait` ([4.2](#dummy-guard-action)) delays the whole response instead, and the two can be combined.
 
 - Dash attack: `Forward Dash` + `HP` with `Button Wait = Auto` and `Random Delay` at `0-5` adds a newly drawn 0–5 Ticks to the Auto timing.
 - Jump attack: with `Up Forward` + a button, set `Button Wait` to the Tick on which the press may begin and `Random Delay` to the spread, to vary the height at which the jump attack comes out.
+- Short dash: `Forward Dash Cancel` or `Back Dash Cancel` with `Button = None` stops the dash partway. Some characters' dashes do not stop, such as Demitri's, Morrigan's and Jedah's.
 
 What happens when the press comes too late is up to the game. A special's command is retained for only 14–19 Ticks; after that, a normal comes out instead. Once a dash or jump has ended, the press no longer produces a dash attack or jump attack. The direction stays held while the button waits, so the character may jump again after landing.
 
@@ -1329,6 +1346,8 @@ Selecting PB under `Guard` leaves `Guard Action Type` available for the response
 5. `In Blockstun` means you pressed too early; `LATE` means too late; `NO GAP` suggests reconsidering the move or response.
 6. Vary your jump timing and compare when you air-blocked and how the gap changed.
 7. Also try landing without interrupting and read `Landing Advantage`. Compare jump attacks and air-dash attacks.
+
+To have the dummy guard your own air string and try to break through it, use `After Air Guard` ([4.2](#after-air-guard)).
 
 ### E. Defend against mixed offense
 
@@ -2014,7 +2033,7 @@ When resetting settings for diagnosis, move the JSON aside instead of deleting i
 | Dummy actions or readouts behave incorrectly | Whether you launched the separate training copy and selected `Video > Runahead > Disabled`. The absence of a warning does not confirm that Runahead is disabled. If a red warning appears, recheck the setting and installation, then restart |
 | Menu will not open | Whether the match has started and `Lua Hotkey 1` is assigned; do not rely on Start to open the menu |
 | Dummy will not block | Check `Random Guard %` as well as `Guard`; an orange row means it is 0%. Set it to 100% |
-| Dummy will not respond | `Random Guard Action %` (an orange row means 0%), `Guards Before Action` (above 1, no response until that many hits are guarded in a row), whether the required button is None, whether `Push Block Type` is None (the row is orange if it is), whether a trigger occurred ([how the dummy works](#dummy-model)), and whether a special is meant to come out right after a push block ([4.1](#dummy-guard-mode)) |
+| Dummy will not respond | `Random Guard Action %` (an orange row means 0%), `Guards Before Action` (above 1, no response until that many hits are guarded in a row), after a guard in the air whether `After Air Guard` is `No Action`, whether the required button is None, whether `Push Block Type` is None (the row is orange if it is), whether a trigger occurred ([how the dummy works](#dummy-model)), and whether a special is meant to come out right after a push block ([4.1](#dummy-guard-mode)) |
 | Response or step timing changes every time, or is never the fastest | Whether `Random Start Wait` (one setting shared by Dummy and Recording), the Specified `Random Delay` and each step's `Random Delay` are 0. For the earliest normal or special under Specified, also set `Button Wait = 0`; for Action Steps, check the Wait condition |
 | Steps will not run | `Guard Action Type`, `Random Guard Action %`, `Guards Before Action`, whether you saved, and whether this is the current dummy's list |
 | Patterns will not run | At least one `[x]`, the correct dummy character, `Random Guard Action %` above 0%, and `Guards Before Action` reached |
@@ -2068,7 +2087,7 @@ For reports, include version, P1/P2 characters, which character is on each side,
 - Documentation updated: 2026-12-29. This does not include running the procedures in an emulator.
 - Upstream comparison: [`fc2`, 92980a5](https://github.com/NBeing/VSAV_Training/tree/92980a561a10f81fdaf7c8e8b4e4b956bd1316c6). Earliest-input limitations and existing trainers were checked in [upstream menu.lua](https://github.com/NBeing/VSAV_Training/blob/92980a561a10f81fdaf7c8e8b4e4b956bd1316c6/scripts/menu.lua), and input delivery in [upstream controller.lua](https://github.com/NBeing/VSAV_Training/blob/92980a561a10f81fdaf7c8e8b4e4b956bd1316c6/scripts/controller.lua).
 - The comparison covers source-level features and control methods. An emulator A/B comparison and execution of the infinite-combo definitions were not performed while preparing this manual. The infinite-combo examples reflect use cases supplied by the developer.
-- Fork version: v11.7.44. On 2026-12-29 the labels used in this manual were checked against the target version's scripts. First checked at [351e310 (v11.7.16)](https://github.com/vampiresavior001/VSAV_Training/tree/351e31034a3e4eb067e60c4f74f17ec59277ca20).
+- Fork version: v11.7.45. On 2026-12-30 the labels used in this manual were checked against the target version's scripts. First checked at [351e310 (v11.7.16)](https://github.com/vampiresavior001/VSAV_Training/tree/351e31034a3e4eb067e60c4f74f17ec59277ca20).
 - [English README](../README.md) / [English release notes](RELEASE_NOTES.md).
 - Menus/settings: [menu.lua](../scripts/menu.lua), [config.lua](../scripts/config.lua).
 - Controls: [controller.lua](../scripts/controller.lua), [position.lua](../scripts/position.lua).

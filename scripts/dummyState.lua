@@ -423,7 +423,7 @@ local function parsed_dummy_state()
         { name = "p2_status_1",         value = parse_status_1(p2_base_addr)},
         { name = "p2_status_2",         value = parse_status_2(p2_base_addr)},
         { name = "p2_facing",           value = get_p2_facing()},
-        { name = "p2_guarding",         value = memory.readbyte(0xFF8940) ~= 0},
+        { name = "p2_guarding",         value = memory.readbyte(0xFF8940) == 0x02},
         { name = "p2_knocked_down",     value = memory.readbyte(dummy_knocked_down_addr)}, -- our knocked down is actually guard stun
         { name = "p2_block_stun_timer", value = memory.readbyte(0xFF9558)},
         { name = "p2_proxy_block",      value = memory.readbyte(0xFF8806) == 0x0C},
@@ -768,7 +768,15 @@ local function get_dummy_state()
         p2_toward_btn         = get_p2_towards(),
         p2_is_dashing         = memory.readbyte(0xFF8800 + 0x115),
         p2_in_air             = memory.readbyte(0xFF8800 + 0x38),
-        p2_guarding           = memory.readbyte(0xFF8940) ~= 0,
+        -- A GUARD ON THE GROUND, WHICH IS $140 = 0x02 AND NOTHING ELSE (ROM
+        -- 02395A, the one place that writes it). Its rise starts the push block
+        -- and the guard cancel (playerObject.lua, started_guarding). Not "~= 0",
+        -- as it was until v11.7.44: a knockdown, a throw and an air hit hold a
+        -- value of their own until P2 is free, and an air guard's 0x12 stays
+        -- until P2 stands in neutral again. Each was taken for a guard: the
+        -- inputs went in with nothing to block, and a guard right after it had
+        -- no rise left - no push block, no guard cancel.
+        p2_guarding           = memory.readbyte(0xFF8940) == 0x02,
         p2_is_blocking_or_hit = memory.readbyte(0xFF8805) == 2,
         p2_is_attacking       = memory.readbyte(0xFF8800 + 0x105) ~= 0,
         p2_y                  = memory.readword(0xFF8800 + 0x14),

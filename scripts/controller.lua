@@ -792,6 +792,10 @@ function process_pending_input_sequence(_player_obj, _input, delay)
   --   return
   -- end
 
+  -- From here on the pad is this sequence's, not the guard's (GA.ag_reaim in
+  -- guardCancel.lua asks whose Back the game reads).
+  _player_obj.told_f = emu.framecount()
+
   -- Cancel all input
   _input[_player_obj.prefix.." Up"] = false
   _input[_player_obj.prefix.." Down"] = false

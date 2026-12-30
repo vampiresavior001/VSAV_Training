@@ -76,7 +76,7 @@
 -- FBNeo/Fightcade not fully restarted after an edit, so the OLD bytecode is
 -- still running - shows up immediately as an old version number in the next
 -- batch of logs, instead of looking like a silent logic bug.
-local SCRIPT_VERSION = "v11.7.44"
+local SCRIPT_VERSION = "v11.7.45"
 
 local LOG_DIR   = "reversal_logs"
 
@@ -576,6 +576,7 @@ local function write_out()
       -- Guards Before Action, and the hits guarded in a row at this moment.
       guards_before_action  = globals.options and globals.options.guards_before_action,
       guards_in_a_row       = gc_guards and gc_guards.n,
+      after_air_guard       = globals.options and globals.options.after_air_guard,
       guard_action          = globals.options and globals.options.guard_action,
       -- Which push block was asked for. Its absence meant the last batch had
       -- to infer "same button" vs "ascending" from the button bits in $394.

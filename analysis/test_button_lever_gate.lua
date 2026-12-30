@@ -103,8 +103,12 @@ assert(loadstring(slice("function GA.rsw_draw()", "\nend\n")))()
 -- The Specified half of rsw_defer's options lives here since the Specified Loop
 -- (2026-10-14), shared with every lap; rsw_defer calls it.
 BUTTON_LEVER_DIR = BUTTON_LEVER_DIR or {}
+-- What specified_extras asks since v11.7.45: is this a dash with no button.
+assert(loadstring((slice("local NEEDS_TAP_EDGE = {", "\n}\n"):gsub("^local ", ""))))()
+assert(loadstring((slice("local function is_plain_dash()", "\nend\n"):gsub("^local ", ""))))()
+assert(loadstring(slice("function GA.dash_alone()", "\nend\n")))()
 assert(loadstring(slice("function GA.specified_extras(", "\nend\n")))()
-assert(loadstring(slice("function GA.rsw_defer()", "\nend\n")))()
+assert(loadstring(slice("function GA.rsw_defer(_start)", "\nend\n")))()
 local function defer(ga, li)
 	globals.dummy.guard_action = ga
 	globals.options = { counter_attack_lever = li, gc_delay = 0 }

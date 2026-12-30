@@ -1309,9 +1309,15 @@ end
 -- Called by the walker when a step carrying rev runs off its end. `now` is
 -- the tick that just ended - the step's last tap - so the holding starts two
 -- ticks past it.
-function M.park_rev(lever, now)
+--
+-- `owner`: a reverse no button is to follow, a dash cancel under Specified with
+-- Button None, and the guard action it belongs to. It is held until the dash is
+-- over, and the guard action is the runner's until then: guardCancel clears what
+-- is parked here on every frame it is not.
+function M.park_rev(lever, now, owner)
 	if lever == nil then return end
-	rev = { lever = lever, at = (now + 2) % 256 }
+	rev = { lever = lever, at = (now + 2) % 256, alone = owner ~= nil }
+	if owner ~= nil then oneshot_owner = owner end
 end
 
 -- The lever to assert this tick, or nil. The mod-256 half-window is the same
@@ -1319,6 +1325,11 @@ end
 function M.rev_lever_now(now)
 	if rev == nil then return nil end
 	if (now - rev.at) % 256 > 127 then return nil end
+	if rev.alone and (memory.readbyte(P2_BASE + 0x05) ~= 0
+	                  or memory.readbyte(P2_BASE + 0x06) ~= 0x14) then
+		rev = nil
+		return nil
+	end
 	return rev.lever
 end
 
@@ -1658,6 +1669,8 @@ local function start_steps(src, o)
 		a.lead = lead_ticks(seq)
 		-- With no button the delay moves the last tap, as on the arm.
 		a.start_wait = adj + (o.wait or 0) + delay
+		-- And a reverse has no button to be let go by (M.park_rev).
+		a.rev_alone = o.rev
 		return { a }
 	end
 	local mseq = {}
@@ -1706,6 +1719,127 @@ local function start_steps(src, o)
 	return { a, b }
 end
 
+-- AFTER AIR GUARD (guardCancel.lua, GA.air_start): where the start waits.
+--   nil     the first Tick the dummy can act on the ground, and the wait
+--   "air"   aimed from inside the guard's stun (air_guard_left), so the press is
+--           on the first Tick the dummy can act. The run-up goes in during the
+--           hitstop, so its entries count there
+--   "land"  the gate of an Auto (Landing) step; the wait is counted from there
+local function start_at(list, o)
+	if list == nil or o == nil or o.start == nil then return list end
+	local a = list[1]
+	-- A special gets no Tick ahead of a normal here (adj, kd_press_base): out of
+	-- an air guard both are taken from the same Tick on.
+	a.start_wait = a.start_wait - (o.adj or 0)
+	-- Button Wait counts from the last direction's first Tick, as on the ground,
+	-- and a button in a step of its own from its second (a direction takes two). A
+	-- special's motion goes in that Tick sooner; behind a dash or a jump, which
+	-- cannot, the wait is one less. A dash cancel's reverse has its own (rev_ticks)
+	-- and Auto's number was measured for the step.
+	local button, early = list[2], 0
+	if button ~= nil and o.rev == nil and DASH_ACTION_ID[o.auto_dash] == nil
+	   and #a.sequence[#a.sequence] > 0 then
+		if (o.adj or 0) < 0 then early = 1 else button.wait = math.max(button.wait - 1, 0) end
+	end
+	a.lead = a.lead + early
+	-- Not in front of a charge ({ back, h_charge }): there it is to stay held.
+	if #a.sequence > 1 and #a.sequence[1] == 1 and LEVER_NAME[a.sequence[1][1]] then
+		a.opens = a.sequence[1][1]
+		local e = a.sequence[2]
+		a.ahead = (#e == 2 and LEVER_NAME[e[1]] and LEVER_NAME[e[2]]
+		           and (e[1] == a.opens or e[2] == a.opens)) and a.sequence[1] or {}
+		a.sequence = { unpack(a.sequence) }
+	end
+	a.through_freeze = true
+	if o.start == "air" then
+		a.start_free = "air"
+	else
+		a.start_extra, a.start_free, a.start_wait = a.start_wait, nil, nil
+		a.timing = TIMING_LANDING
+	end
+	for _, part in ipairs(list) do part.after_air = o.start end
+	return list
+end
+
+-- What goes in front of a dash or a command whose first direction is held already: Back
+-- may be held by the guard while the attack it guarded goes on, any by the Pose, Down by
+-- the command the last guard broke off. Every Tick until it goes, so that nothing is
+-- spent on it when there is nothing to let go of.
+--   One Tick of nothing, while it is held: both can ask for it as a new press.
+--   Two Ticks more of the first, where the second is the diagonal next to it (41236,
+--   236): the game has counted the one that was held as the command's first already,
+--   and second_in_time picks where the second goes in.
+local OPENS_BIT = { ["down"] = 0x04, ["up"] = 0x08 }
+local LONGEST_STEP = 19
+local function let_go_first(step, now)
+	local back = (memory.readbyte(P2_BASE + 0x0B) == 0) and 0x01 or 0x02
+	local bit = OPENS_BIT[step.opens] or (step.opens == "back" and back) or 0x03 - back
+	local down = memory.readbyte(P2_BASE + 0x123) % (bit * 2) >= bit
+	if down then step.down_at = now end
+	if #step.ahead > 0 and step.down_at ~= nil then down = (now - step.down_at) % 256 < LONGEST_STEP end
+	if down == (step.let_go == true) then return end
+	step.let_go = down
+	if down then
+		table.insert(step.sequence, 1, step.ahead)
+	else
+		table.remove(step.sequence, 1)
+	end
+	step.lead = step.lead + (down and 1 or -1) * entry_cost(step.ahead)
+end
+
+-- WHERE THE SECOND DIRECTION GOES IN, on the Tick the step is handed over. From the
+-- first one on the game waits 14 to 19 Ticks for it (drawn, ROM 0x02A55A), reads
+-- nothing on the last of them, and wants the first again - held will do - on the Tick
+-- after. A second one that comes on either of the two Ticks is lost, and the command with
+-- it: 22 of 73 for 41236 after a guard in the air, in the game. What is left of the
+-- waits stands in the dummy's command blocks (VSAV_MEMORY_NOTES, 9). Of the three
+-- places, two Ticks apart, a wait can spoil one, so two waits - 41236 with a punch and
+-- with a kick - leave one.
+local function runs_out(left)
+	for b = P2_BASE + 0x300, P2_BASE + 0x358, 8 do
+		if memory.readbyte(b) == 2 and memory.readbyte(b + 1) == 2 then
+			local t = memory.readbyte(b + 4)
+			if t == left or t == left + 1 then return true end
+		end
+	end
+	return false
+end
+M.runs_out = runs_out
+local function second_in_time(step)
+	if not runs_out(4) then return end
+	step.sequence[2] = step.sequence[3]
+	if runs_out(2) then step.sequence[1] = step.sequence[3] end
+end
+
+-- Ticks until the dummy can act after a guard in the air, from inside its stun;
+-- nil anywhere else. The jump state is back, and takes input, on the Tick after the
+-- one the hitstop ($5C) reads 0 on (ROM 0x025286; VSAV_MEMORY_NOTES).
+local function air_guard_left()
+	if memory.readbyte(P2_BASE + 0x05) ~= 2 or memory.readbyte(P2_BASE + 0x54) ~= 0xFF
+	   or memory.readbyte(P2_BASE + 0x38) == 0 then return nil end
+	return memory.readbyte(P2_BASE + 0x5C) + 1
+end
+
+-- THE NEXT GUARD IN THE AIR BREAKS INTO THE COMMAND OF THE LAST ONE'S ANSWER. When all but
+-- its last entry is in, that one goes in too: the command is taken inside the stun, where
+-- nothing comes of it. The game would go on waiting for the last direction, 14 to 19 Ticks
+-- from the one before (0x02A55A again), and the shortest wait ends on the very Tick the next
+-- answer presses when the guards are 12 Ticks apart: its command was lost in 27 of 127, in
+-- the game. Not where that would hold up the next answer, as long as this one: the stun of a
+-- projectile is over in 5 Ticks, before any such wait.
+function M.break_off(player)
+	local q = player.pending_input_sequence
+	if q == nil or q.pb_tick then return end
+	local n = #q.sequence
+	player.pending_input_sequence = nil
+	if q.seq_tick and n > 1 and q.current_frame == n
+	   and list_ticks(q.sequence) + 1 < (air_guard_left() or 0) then
+		queue_input_sequence(player, { q.sequence[n] })
+		q = player.pending_input_sequence
+		q.seq_tick, q.seq_through_freeze, q.broken_off = true, true, true
+	end
+end
+
 -- STEP ONE DEFERRED AND NOT YET OUT (v11.7.29.1; review of bbe8bfe). A Random
 -- Start Wait (or step one's Random Delay) parks the first run in `pending`
 -- instead of the delivery slot, so the slot test in M.menu_open read it as a
@@ -1737,7 +1871,7 @@ function M.arm_deferred(which, o)
 	prepicked = false
 	local sched = M.schedule(which)
 	if sched == nil then return false end
-	local first = start_steps(sched[1], o or {})
+	local first = start_at(start_steps(sched[1], o or {}), o)
 	if first == nil then return false end
 	start_reset()
 	inputOrientation.steps_begin()
@@ -1758,8 +1892,8 @@ end
 -- start runs once, as it always has.
 function M.arm_oneshot(owner, list, o, build)
 	if type(list) ~= "table" or #list == 0 then return false end
-	local first = start_steps({ sequence = list, index = 1,
-	                            op_ticks = list_ticks(list) }, o or {})
+	local first = start_at(start_steps({ sequence = list, index = 1,
+	                                     op_ticks = list_ticks(list) }, o or {}), o)
 	if first == nil then return false end
 	start_reset()
 	inputOrientation.steps_begin()
@@ -1770,6 +1904,12 @@ function M.arm_oneshot(owner, list, o, build)
 	loop_build = (type(build) == "function" and M.specified_loop_on()) and build or nil
 	oneshot_owner = owner
 	return true
+end
+
+-- An answer to an air guard that has still to go in, up to its button: "air" or
+-- "land", where it starts. nil: none.
+function M.waits_after_air()
+	return pending ~= nil and pending[1] ~= nil and pending[1].after_air or nil
 end
 
 -- The Specified Loop row (training_settings.specified_loop). Read live, like
@@ -2206,10 +2346,16 @@ local function landing_ready(step)
 		-- fires this step on the touchdown instead - late, but out. A dummy that
 		-- stays silent teaches nothing, which is the whole reason the deadline
 		-- on this gate exists at all.
-		if memory.readbyte(P2_BASE + 0x5C) ~= 0 then return false end
+		--
+		-- AN ANSWER TO A GUARD IN THE AIR KNOWS BETTER: the Ticks left of that
+		-- stun, and the speed the fall starts from after it. The one in memory is
+		-- still the jump's until then - it opened this gate too early for a low
+		-- guard, and the special came out in the air.
+		local _stun = step.after_air and air_guard_left() or nil
+		if _stun == nil and memory.readbyte(P2_BASE + 0x5C) ~= 0 then return false end
 		if _lead > 0 and seq_ticks_to_landing ~= nil then
-			local _ld = seq_ticks_to_landing()
-			if _ld ~= nil and _ld <= _lead then return true end
+			local _ld = seq_ticks_to_landing(_stun ~= nil)
+			if _ld ~= nil and _ld + (_stun or 0) <= _lead then return true end
 		end
 		return false
 	end
@@ -2279,6 +2425,7 @@ local function service_body(defender)
 	end
 
 	local step = pending[1]
+	if step.opens ~= nil then let_go_first(step, now) end
 	if step.start_free then
 		-- A RANDOM START WAIT'S STEP ONE (see start_steps): counted from the
 		-- first tick the dummy can act, on the ground. $05 alone, not
@@ -2286,18 +2433,26 @@ local function service_body(defender)
 		-- the input goes in on top of that the way a reversal's does. Hit or
 		-- blocked again before it goes, it starts counting again from the
 		-- next recovery.
+		-- After an air guard it is counted in the air as well (start_at).
+		local _air = step.start_free == "air"
 		if memory.readbyte(P2_BASE + 0x05) ~= 0
-		   or memory.readbyte(P2_BASE + 0x38) ~= 0 then
+		   or (memory.readbyte(P2_BASE + 0x38) ~= 0 and not _air) then
 			step.free_at = nil
-			return
+			local _left = _air and air_guard_left() or nil
+			if _left == nil or _left + (step.start_wait or 0) > (step.lead or 0) then return end
+		else
+			if step.free_at == nil then step.free_at = now end
+			local _start = (step.start_wait or 0) - (step.lead or 0)
+			if _start < 0 then _start = 0 end
+			-- The emulator re-runs a tick or two now and then, so the clock can
+			-- read just before free_at. That is "not yet", not 255 Ticks later.
+			local _e = (now - step.free_at) % 256
+			if _e >= 128 or _e < _start then return end
+			-- 41236 after a guard on the ground: a Tick or two later in the random wait,
+			-- where its second direction would be lost to the wait the guard's Back began.
+			local e = step.sequence
+			if not _air and #e > 2 and e[1][1] == "back" and #e[2] > 0 and runs_out(2) then return end
 		end
-		if step.free_at == nil then step.free_at = now end
-		local _start = (step.start_wait or 0) - (step.lead or 0)
-		if _start < 0 then _start = 0 end
-		-- The emulator re-runs a tick or two now and then, so the clock can
-		-- read just before free_at. That is "not yet", not 255 Ticks later.
-		local _e = (now - step.free_at) % 256
-		if _e >= 128 or _e < _start then return end
 	elseif CONNECT_TIMED[step.timing] then
 		local _ok
 		if step.timing == TIMING_CHAIN then _ok = chain_ready(step)
@@ -2520,6 +2675,7 @@ local function service_body(defender)
 	rd_head = nil
 
 	M.steps_fired = M.steps_fired + 1
+	if step.let_go and #step.ahead > 0 then second_in_time(step) end
 	-- A Loop Steps lap is a run of its own. Its step one is queued only once
 	-- the last lap's last segment has been delivered (queue_input_sequence
 	-- waits for the slot), so nothing of that lap is resolved under this one.
@@ -2551,6 +2707,7 @@ local function service_body(defender)
 		q.seq_hold_btn_ticks = step.hold_btn_ticks
 		-- Same ride for the dash cancel's reverse direction.
 		q.seq_rev = step.rev
+		q.seq_rev_alone = step.rev_alone
 		-- A SPECIAL MOVE IS TAKEN THROUGH HIT STOP (user, 2026-10-11).
 		--
 		-- The walker does not count a press made during hit stop and enters
@@ -2959,8 +3116,9 @@ function M.service(defender)
 		loop_refill()
 		if pending == nil then
 			-- A Specified start has gone out in full, its last entry included:
-			-- hand the guard action back to the arm.
-			if oneshot_owner ~= nil and defender.pending_input_sequence == nil then
+			-- hand the guard action back to the arm. A reverse still held alone keeps it.
+			if oneshot_owner ~= nil and defender.pending_input_sequence == nil
+			   and not (rev ~= nil and rev.alone) then
 				oneshot_owner = nil
 			end
 			return

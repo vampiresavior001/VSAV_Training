@@ -8,6 +8,7 @@ Newest first. Older releases are kept below.
 
 See each release for details. Features are listed by their current menu names.
 
+- **After Air Guard** ([v11.7.45](#v11745)): have the dummy respond after a guard in the air as well, to find out whether it can break through your jump attack or air chain
 - **Guards Before Action** ([v11.7.44](#v11744)): set how many hits in a row the dummy guards before it responds, to find out which gap in your string it can break through
 - **The menu in Japanese** ([v11.7.43](#v11743)): press right on `Language`, at the top of the `Display` tab, and the whole menu turns Japanese, from its rows to the editor screens
 - **Reversal Trainer** ([v11.7.40](#v11740)): see how many Ticks early or late your reversals are, against the first Tick the move can come out on. `Show Unblockable` tells you when an attack hit unblockably (every character since [v11.7.41](#v11741))
@@ -18,6 +19,118 @@ See each release for details. Features are listed by their current menu names.
 - **GC Stats** ([v11.7.20](#v11720)): GC success rate and input time, tracked separately for the 1P and 2P sides
 - **Random Start Wait and Random Delay** ([v11.7.21](#v11721)–[v11.7.21.2](#v117212)): vary when the dummy starts its offense and presses its button
 - **Auto Mash and Mash Meter** ([v11.7.27](#v11727)–[v11.7.29](#v11729)): have the dummy mash during grabs and certain hit reactions, with the remaining count shown overhead
+
+---
+
+## v11.7.45
+
+**Affected:** players who have the dummy respond after guarding, players who whiff light attacks in front of the dummy, and players who set `Pose` to `Up Back`  
+**Settings change:** none (use `Dummy > After Air Guard` to have the dummy respond after a guard in the air as well)
+
+The dummy can now respond after a guard in the air as well. Six problems with
+its behavior are fixed, including back dashes nobody asked for.
+
+### New: respond after a guard in the air (Dummy > After Air Guard)
+
+- `After Air Guard` is a new row directly under `Guards Before Action` on the
+  `Dummy` tab. Until now, the dummy never responded after guarding in the air,
+  whatever `Guard Action Type` was set to. With `In the Air` it responds on the
+  first Tick it can act in the air, with `On Landing` on the first Tick back on
+  the ground. The default, `No Action`, is the same as before
+- Use it to find out whether the dummy can break through your jump attack or air
+  chain. With `Pose` at `Up` and `Guard` at `All Guard`, the dummy jumps and
+  guards in the air
+- With `In the Air`, air specials come out too. Choose them by motion and button
+  in the two `Specified` types, or by name in `Reversal - Action Steps`
+- What the character cannot do in the air does not come out with `In the Air`.
+  Right after a guard close to the ground, the game also refuses air normals and
+  some air specials. A recording starts in the next frame. Both `Char. Specific`
+  types wait until the dummy has landed and stands, whichever setting you choose
+- `Guard Cancel`, `Push Block` and `PB Recording` respond only to guards on the
+  ground, as before. The row is hidden while one of them is chosen
+- Verified in-game (automated inputs) with 15 dummy characters. With
+  `On Landing`, the response came out on the first Tick back on the ground all
+  1,007 times. With `In the Air`, it came out on the first Tick the dummy could
+  act all 807 times the game accepted it (it refuses an air dash, for example,
+  from a character that has none)
+
+### Fix: the dummy back dashed when light attacks whiffed in front of it
+
+- With `Guard` at `All Guard` or any other setting that guards, except
+  `Auto Guard`, the dummy could back dash when two light attacks in a row whiffed
+  right in front of it. It presses back to guard each attack, and the game
+  counted that as back, back. Back pressed for guarding no longer makes a back
+  dash. A back dash you ask for, with `Guard Action Type` for example, comes out
+  as before
+- Verified in-game (automated inputs) with 540 pairs of whiffed light attacks in
+  front of 15 characters: 109 back dashes before, 0 now
+
+### Fix: with Pose at Up Back, the dummy walked back and did not jump
+
+- With `Pose` at `Up Back` and `Guard` at `All Guard` or any other setting that
+  guards, except `Auto Guard`, the dummy walked back and did not jump, also after
+  guarding. It now jumps back, as it does with `Auto Guard`. Verified in-game
+  (automated inputs)
+
+### Fix: a dash with no button came out late or not at all
+
+- In `Reversal - Specified` and `Counter Attack - Specified`, a dash with
+  `Button` at `None` could come out late or not at all on the default setting
+  (`Button Wait` at `Auto`). `Button Wait` and `Random Delay` held back the dash
+  itself. It now comes out on the first Tick the dummy can act, whatever the two
+  are set to
+- With `Button` at `None`, `Forward Dash Cancel` and `Back Dash Cancel` mostly
+  did not even dash. The dummy now dashes at once and holds the opposite
+  direction until the dash is over, which stops it partway (some characters'
+  dashes do not stop, such as Demitri's, Morrigan's and Jedah's)
+- Verified in-game (automated inputs) with 15 characters and `Button Wait` at
+  `Auto`: of 460 dashes, 74 came out on the first Tick the dummy could act
+  before, and all 460 do now
+
+### Fix: 41236 specials sometimes did not come out after a guard
+
+- When the dummy responded to a guard on the ground with a `41236` special (`HCF`
+  in `Input Motion`), the special sometimes did not come out. The game counts the
+  back the dummy holds to guard as the first direction of the command, so the
+  time limit could run out before the next direction went in. When that is about
+  to happen, the dummy now presses back again and the command goes through. The
+  special comes out on the same Tick as before
+- This applies to `Reversal - Specified`, `Counter Attack - Specified`,
+  `Reversal - Action Steps` and `Reversal - Action Patterns`. With
+  `Random Start Wait`, the wait can be up to 4 Ticks longer than the number drawn,
+  to fit the time limit
+- Verified in-game (automated inputs) in `Reversal - Specified` (12 characters)
+  and `Reversal - Action Steps` (3 characters): the special did not come out 65 of
+  753 times before, and came out all 776 times now (not counting Lei-Lei's
+  Chuukadan, which the game refuses when it is repeated too soon)
+
+### Fix: Push Block and Guard Cancel sometimes missed a guard on the first Tick the dummy could act
+
+- When the dummy guarded an attack timed exactly to its wake-up or landing,
+  `Push Block` or `Guard Cancel` sometimes did not come out. They now do. Verified
+  in-game (automated inputs): missed 19 of 59 times before, and came out all 48
+  times now
+- Their buttons were sometimes pressed when the dummy was hit, thrown or guarding
+  in the air. After a guard in the air, a jump attack could come out. They are now
+  pressed only for a guard on the ground
+
+### Fix: a recording could play while the dummy was still guarding or being hit
+
+- With `Reversal - Recording`, `Counter Attack - Recording` and `PB Recording`,
+  the recording could run while the dummy could not act yet: when the gap in the
+  string was 1 or 2 Ticks, or when the next attack connected just before the
+  recording started (also while it waited for `Random Start Wait`). Neither the
+  recorded moves nor a push block or the next response came out during that
+  time. The recording now starts over once the dummy can act
+- A recording that includes a throw no longer stops when the throw connects
+- Verified in-game (automated inputs): the recording ran while the dummy could not
+  act 75 of 538 times before, and 0 of 542 times now
+
+### Manual
+
+- [4.2](PLAYER_MANUAL.en.md#after-air-guard) explains `After Air Guard`
+- [4.4](PLAYER_MANUAL.en.md#dummy-button-timing) explains a dash with no button,
+  and how to stop a dash partway
 
 ---
 

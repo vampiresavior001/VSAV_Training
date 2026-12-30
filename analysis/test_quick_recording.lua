@@ -29,9 +29,10 @@
 --       owns P2 until it stops, the gaps between loops included: the dummy's
 --       Guard Action reads 'none' and its plans go when it starts. A
 --       Reversal - Recording start (playcontrol) is not one
---  [14] a Reversal / Counter Attack / Push Block - Recording playback stops the
---       frame P2 goes into hit or block stun, and the dummy's own settings
---       run from there: the take starts over on the next trigger
+--  [14] a Reversal / Counter Attack / Push Block - Recording take never drives
+--       P2 in hit or block stun or while thrown, whichever Ticks the frames
+--       saw: the dummy's own settings run there, and the take starts over on
+--       the next trigger. P2's own throw does not stop it
 local fails = 0
 local function eq(what, got, want)
 	if got == want then print("  ok " .. what .. " = " .. tostring(got))
@@ -488,31 +489,54 @@ do
 end
 
 -- ---------------------------------------------------------------------------
-print("[14] Recording 系の反撃は、やられ・ガード硬直に入ったら止めて、次のきっかけで最初から")
+print("[14] Recording 系の反撃は、やられ・ガード硬直の中では流れず、次のきっかけで最初から")
 do
 	local ms = slurp("vsav_training_master_script.lua")
-	local blk = ms:match("\tglobals%.rec_counter_cut = false\n(.-)\n\tif globals%.recordingWizard ~= nil and globals%.recordingWizard%.is_active%(%) then")
-	eq("master: その判定がある (Wizard の分岐の直前)", blk ~= nil, true)
-	blk = blk or ""
-	eq("  $05 が 0 から 0 以外になったフレーム", blk:find("globals.rec_counter_st == 0 and _st ~= 0", 1, true) ~= nil
-	   and blk:find("local _st = memory.readbyte(0xFF8805)", 1, true) ~= nil
-	   and blk:find("globals.rec_counter_st = _st", 1, true) ~= nil, true)
-	eq("  対象は Recording 系の 3 つだけ (自分の再生は Guard Action が 'none')",
-	   blk:find("_ga == 'recording on reversal' or _ga == 'recording on counter'", 1, true) ~= nil
-	   and blk:find("or _ga == 'recording on pushblock'", 1, true) ~= nil, true)
-	eq("  再生を止める", blk:find("globals.macroLua.stop_all_playback()", 1, true) ~= nil, true)
-	eq("  そのフレームは再生のキーを送らず、ダミーの設定の処理へ",
+	local a = ms:find("\tglobals.rec_counter_cut = false\n", 1, true)
+	local b = ms:find("\n\tif globals.recordingWizard ~= nil and globals.recordingWizard.is_active() then", 1, true)
+	eq("master: その判定がある (Wizard の分岐の直前)", a ~= nil and b ~= nil and a < b, true)
+	eq("  止めたフレームは再生のキーを送らず、ダミーの設定の処理へ",
 	   ms:find("\telseif globals.macroLua.playing == true and not globals.rec_counter_cut then\n", 1, true) ~= nil, true)
-	-- The take starts again from its first frame: the stop leaves nothing to
-	-- resume, and the next start is a fresh one.
-	fresh()
-	files[FAKE .. "Felicia/slot_1.mis"] = take_text()
-	api().playcontrol(true)
-	for _ = 1, 3 do macroLuaModule.registerBefore() end
-	api().stop_all_playback()
-	api().playcontrol(true)
-	eq("止めた後の次の再生は 1 フレーム目から", api().get_recording_status().playing == true, true)
-	api().stop_all_playback()
+	-- The master's own lines, run over the real macro.lua. A frame is $05 and $06
+	-- of P2 as it reads them, "*" where the guard action then starts the take;
+	-- back comes R for every frame the take drives P2, F for its first one.
+	local rule = assert(loadstring(ms:sub(a or 1, b or 1)))
+	local wait_ticks = 0
+	package.loaded["./scripts/randomStartWait"] = { roll = function() return wait_ticks end }
+	local function play(frames, action, wait)
+		fresh()
+		files[FAKE .. "Felicia/slot_1.mis"] = "# vsavj test\n# p2facing 0\n\n< # Player 1\nW40\n\n/ # Player 2\n4.W39\n\n>\n"
+		globals.dummy.guard_action, wait_ticks, globals.hotkeys_armed = action or "recording on reversal", wait or 0, true
+		local out = {}
+		for st, sub, start in frames:gmatch("(%x%x)(%x%x)(%*?)") do
+			frame_no = frame_no + 1
+			ram[0xFF8805], ram[0xFF8806] = tonumber(st, 16), tonumber(sub, 16)
+			ram[0xFF8081] = ((ram[0xFF8081] or 0) + 1) % 256
+			local m = api()
+			rule()
+			out[#out + 1] = (m.playing ~= true or globals.rec_counter_cut) and "-"
+				or m.get_keytable()["P2 Weak Kick"] and "F" or "R"
+			-- as guardCancel.lua asks: playcontrol() toggles
+			if start == "*" and not m.playing and not m.starting then m.playcontrol(true) end
+		end
+		api().stop_all_playback()
+		return table.concat(out)
+	end
+	for _, action in ipairs({ "recording on reversal", "recording on counter", "recording on pushblock" }) do
+		print("  " .. action)
+		eq("    再生中に攻撃を受けたら止まり、明けたら最初から", play("0204* 0000 0006 0200 0200 0202 0204* 0000 0006", action), "-FR----FR")
+		eq("    0 の Tick をどのフレームも見ない隙間", play("0202 0204* 0200 0200 0202 0204* 0000 0006", action), "------FR")
+		eq("    もう次の硬直にいるフレームで決まった開始", play("0202 0200* 0200 0202 0204* 0000 0006", action), "-----FR")
+		eq("    Random Start Wait の間に次の攻撃", play("0204* 0000 0200 0200 0202 0202 0202 0202 0000 0000", action, 4), "----------")
+		eq("      待ちが硬直の中で明ける", play("0204* 0000 0000 0200 0200 0202 0202", action, 3), "-------")
+		eq("      何も来なければ待った後に始まる", play("0204* 0000 0000 0000 0006", action, 3), "---FR")
+		eq("    投げられる", play("0000* 0000 0006 0600 0602 0200", action), "-FR---")
+		eq("    硬直の最後の Tick を 2 フレーム続けて見ても、始まった再生は続く", play("0204* 0204 0000 0006", action), "-FRR")
+		eq("    ダミー自身の投げは録画のうち", play("0000* 0000 0006 0400 0402 0400 0000", action), "-FRRRRR")
+	end
+	eq("  自分の再生 (Guard Action は 'none') は硬直の中でも止めない", play("0000* 0000 0006 0200 0202 0204 0000", "none"), "-FRRRRR")
+	package.loaded["./scripts/randomStartWait"], globals.hotkeys_armed, globals.dummy.guard_action = nil, nil, nil
+	ram[0xFF8805], ram[0xFF8806] = nil, nil
 end
 
 -- ---------------------------------------------------------------------------

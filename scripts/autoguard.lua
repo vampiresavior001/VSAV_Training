@@ -348,6 +348,7 @@ end
 local block_started_frame = nil
 local is_blocking = false
 local current_block_chance = nil
+local guard_holds = false           -- the guard itself holds Back this frame (not the Pose)
 
 -- GUARD HITS (Dummy > Guard = After Hit Guard / First Guard Only; user,
 -- 2026-10-24: the same as the 3rd Strike training mode 3rd_training_lua, whose
@@ -488,6 +489,7 @@ function dummy_guard(cur_keys,player_objects)
            or p1_supers_that_activate_proxy_block_check then
             prox_why = "early"
             cur_keys[ away_btn ] = true
+            guard_holds = true
             return cur_keys
         end
         close_enough = math.abs(p1_x_pos - p2_x_pos) < 0x100
@@ -548,6 +550,7 @@ function dummy_guard(cur_keys,player_objects)
     -- thing arrives.
     if chance == true and attack_flag and close_enough then
         cur_keys[ away_btn ] = true
+        guard_holds = true
         -- All Guard, and the Push Block entries that guard like it: the height
         -- the hit needs, over the Pose. A crouching Pose stands for an
         -- overhead; any Pose crouches for a low; otherwise the Pose decides
@@ -650,6 +653,7 @@ autoguardModule = {
         -- Guard; the pushing is queued in guardCancel.lua, this only gets the
         -- block up.
         if globals.options.guard == 2 or globals.options.guard >= 4 then
+            guard_holds = false
             local _r = dummy_guard(cur_keys, player_objects)
             -- Recorded from the RESULT, not from inside the decision: several
             -- paths return early and only the returned table says whether BACK
@@ -674,7 +678,15 @@ autoguardModule = {
             -- here, and the Tick hook writes Back by the facing of each Tick.
             -- P2 only: the hook is P2's input word. The frame it was made on
             -- goes with it, so a frame that does not run this leaves none.
-            if _held and globals.controlling_p1 then
+            --
+            -- ONLY THE GUARD'S OWN BACK (user, 2026-12-30). This asked _held,
+            -- which the Pose's Back answers too: with Pose on up-back every
+            -- Tick got plain Back in place of up-back, and the dummy walked
+            -- back instead of jumping, under every guard but Auto Guard (which
+            -- does not run this). ag_back_f is the last frame the guard held
+            -- it, for the same function: the guard's Back is no back dash.
+            if guard_holds and globals.controlling_p1 then
+                globals.ag_back_f = emu.framecount()
                 globals.ag_back = { down = cur_keys["P2 Down"] == true, f = emu.framecount() }
             else
                 globals.ag_back = nil

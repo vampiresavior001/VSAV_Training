@@ -364,7 +364,7 @@ ram[CID] = 0
 print("[10] guardCancel の GA.rsw_defer")
 local gsrc = slurp("guardCancel.lua")
 local s1 = gsrc:find("function GA.rsw_draw()", 1, true)
-local s2 = gsrc:find("function GA.rsw_defer()", 1, true)
+local s2 = gsrc:find("function GA.rsw_defer(_start)", 1, true)
 local e2 = s2 and gsrc:find("\nend", s2, true)
 assert(s1 and s2 and e2, "GA.rsw_draw / GA.rsw_defer が guardCancel.lua に見つからない")
 GA = {}
@@ -380,6 +380,14 @@ local stick, button = "DPF", "LP"
 function GA.stick() return stick end
 function GA.button() return button end
 assert(loadstring(gsrc:sub(s1, e2 + 4)))()
+-- What rsw_defer's options ask since v11.7.45: is this a dash with no button.
+for _, part in ipairs({ { "local NEEDS_TAP_EDGE = {", "\n}\n" }, { "local function is_plain_dash()", "\nend\n" },
+                        { "function GA.dash_alone()", "\nend\n" } }) do
+	local a = gsrc:find(part[1], 1, true)
+	local b = a and select(2, gsrc:find(part[2], a, true))
+	assert(a and b, part[1] .. " が guardCancel.lua に見つからない")
+	assert(loadstring((gsrc:sub(a, b):gsub("^local ", ""))))()
+end
 
 reset("reversal")
 globals.options = { counter_attack_lever = 1, gc_delay = 0 }
@@ -458,8 +466,9 @@ local function count(src, pat)
 		at = f + 1
 	end
 end
-eq("記録のガード行動 3 つが starting を見る",
-	count(gsrc, "if not globals.macroLua.playing and not globals.macroLua.starting then"), 3)
+-- Reversal, Counter, PB Recording, and the one after a guard in the air (GA.air_play).
+eq("記録のガード行動 4 つが starting を見る",
+	count(gsrc, "if not globals.macroLua.playing and not globals.macroLua.starting then"), 4)
 eq("Character Specific は 2 つとも依頼時に抽選", count(gsrc, "GA.csp_wait = GA.rsw_draw()"), 2)
 eq("アームの前で rsw_defer", gsrc:find("and GA.rsw_defer() then", 1, true) ~= nil, true)
 eq("tick walker の門は owns", gsrc:find("or not actionSequenceRunnerModule.owns(globals.dummy.guard_action) then\n\t\t\t\tbreak", 1, true) ~= nil, true)

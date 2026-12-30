@@ -266,12 +266,21 @@ do
 	eq("周の Random Start Wait は runner が引く (ここでは 0)", slb:find("wait = 0,", 1, true) ~= nil, true)
 	eq("Button Lever などは初回と同じ関数", slb:find("GA.specified_extras(_o, _rd)", 1, true) ~= nil, true)
 	-- A dash cancel's lap keeps the arm's delay (Auto included) and the
-	-- one-tick button: no step-path number, no two-tick gap.
-	local dc = slb:find("if _o.rev ~= nil then", 1, true)
-	local dcb = dc and slb:sub(dc, (slb:find("\n\tend\n", dc, true) or dc))
-	eq("ダッシュキャンセルの周は step の実測値に差し替えない",
-	   dcb ~= nil and dcb:find("_o.auto_dash = nil", 1, true) ~= nil, true)
-	eq("ダッシュキャンセルの周はボタンを 1 Tick 後に", dcb ~= nil and dcb:find("_o.rev_ticks = 1", 1, true) ~= nil, true)
+	-- one-tick button: no step-path number, no two-tick gap. The answer to a
+	-- guard in the air takes the same way (GA.rsw_defer), so it is one function.
+	eq("ダッシュキャンセルの周は初回と同じ関数で合わせる", slb:find("GA.cancel_as_armed(_o)", 1, true) ~= nil, true)
+	local ca = gsrc:find("function GA.cancel_as_armed(_o)", 1, true)
+	local keep_ga = GA
+	GA = {}
+	assert(loadstring(gsrc:sub(ca, select(2, gsrc:find("\nend\n", ca, true)))))()
+	local cancel = { rev = "back", auto_dash = "forward dash", delay_extra = 3 }
+	GA.cancel_as_armed(cancel)
+	eq("ダッシュキャンセルの周は step の実測値に差し替えない", cancel.auto_dash == nil and cancel.delay_extra == nil, true)
+	eq("ダッシュキャンセルの周はボタンを 1 Tick 後に", cancel.rev_ticks, 1)
+	local other = { auto_dash = "forward dash", delay_extra = 3 }
+	GA.cancel_as_armed(other)
+	eq("ほかの動きには触らない", other.auto_dash == "forward dash" and other.delay_extra == 3 and other.rev_ticks == nil, true)
+	GA = keep_ga
 	-- Auto for Sasquatch's Forward Dash Cancel is the user's 8 (the fastest that
 	-- still makes the short dash LP); the back cancel has not been re-measured.
 	eq("サスカッチの Forward Dash Cancel の Auto は 8",

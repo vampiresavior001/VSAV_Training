@@ -11,10 +11,11 @@
 --
 --   [1] GA.ag_reaim writes Back by THIS Tick's facing: bit0 while $0B = 0,
 --       bit1 while set; Down kept as the guard chose it; buttons left alone
+--       (what the back dash recogniser makes of it: test_guard_back_dash.lua)
 --   [2] nothing without a decision, or with one more than a frame old
---   [3] the hook-up: autoguard leaves the decision only when it holds Back
---       and the dummy is P2; the Tick hook calls it first, before anything
---       else injects that Tick
+--   [3] the hook-up: autoguard leaves the decision only when the guard itself
+--       holds Back (not the Pose) and the dummy is P2; the Tick hook calls it
+--       first, before anything else injects that Tick
 --   [4] a frame a sequence feeds P2 (a Guard Cancel's motion) leaves none
 local fails = 0
 local function eq(what, got, want)
@@ -36,7 +37,8 @@ local src = slurp("guardCancel.lua")
 local f0 = assert(src:find("function GA.ag_reaim()", 1, true))
 local e0 = assert(src:find("\nend\n", f0, true))
 local ram, frame_no, wrote = {}, 100, nil
-memory = { readbyte = function(a) return ram[a] or 0 end }
+memory = { readbyte = function(a) return ram[a] or 0 end, writebyte = function(a, v) ram[a] = v end }
+P2_INPUT_WORD = 0xFF8B94
 emu = { framecount = function() return frame_no end }
 GA = {}
 local function assert_input_bits(lev, btn) wrote = { lev = lev, btn = btn } end
@@ -82,8 +84,17 @@ end
 print("[3] 組み込み")
 do
 	local ag = slurp("autoguard.lua")
-	eq("autoguard: 後ろを入れて、ダミーが P2 のときだけ判断を残す",
-	   ag:find("if _held and globals.controlling_p1 then%s+globals.ag_back = { down = cur_keys%[\"P2 Down\"%] == true, f = emu.framecount%(%) }%s+else%s+globals.ag_back = nil") ~= nil, true)
+	eq("autoguard: ガードが後ろを入れて、ダミーが P2 のときだけ判断を残す",
+	   ag:find("if guard_holds and globals.controlling_p1 then%s+globals.ag_back_f = emu.framecount%(%)%s+globals.ag_back = { down = cur_keys%[\"P2 Down\"%] == true, f = emu.framecount%(%) }%s+else%s+globals.ag_back = nil") ~= nil, true)
+	-- Every place in dummy_guard that puts Back on the pad says so, or that Back would
+	-- pass for the Pose's: not aimed again on each Tick, and a tap of a back dash.
+	local backs, said = 0, 0
+	for line in ag:gmatch("cur_keys%[ away_btn %] = true%s+([^\r\n]+)") do
+		backs = backs + 1
+		if line == "guard_holds = true" then said = said + 1 end
+	end
+	eq("  後ろを入れる所 (" .. backs .. ") は、すべてガードの後ろだと書き残す", backs > 0 and said == backs, true)
+	eq("  毎フレーム、ガードを呼ぶ前に消す", ag:find("guard_holds = false%s+local _r = dummy_guard%(") ~= nil, true)
 	local hook = src:match("memory%.registerexec%(0x02211A, function%(%)(.-)\nend%)")
 	eq("Tick のフックがある", hook ~= nil, true)
 	hook = hook or ""

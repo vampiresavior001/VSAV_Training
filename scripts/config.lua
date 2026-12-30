@@ -168,6 +168,9 @@ local default_training_settings = {
   -- has guarded this many hits in a row; 1 is every guard (guardCancel.lua,
   -- gc_guards).
   guards_before_action = 1,
+  -- After Air Guard: what the guard action does after a guard in the air.
+  -- 1 = nothing, 2 = in the air, 3 = on the landing (guardCancel.lua, GA.air_chance).
+  after_air_guard = 1,
   -- Random Start Wait, game Ticks, 0-60. Each of the dummy's own actions and
   -- each recording playback waits a fresh draw of 0..this before it starts.
   -- 0 is off. Shown on both the Dummy and the Recording tab (randomStartWait.lua).

@@ -32,8 +32,12 @@ local function set_dummy_action(keys)
 	dummy_state = get_dummy_neutral()
 	inputs = dummy_state['input']
 
+	-- After Air Guard: a Pose that jumps stays on the ground until the answer that
+	-- waits for the landing is out. Only Up is left out - Back may be a charge.
+	local stay = guard_action_input ~= nil and guard_action_input.stay_down ~= nil
+	             and guard_action_input.stay_down()
 	for _, input in pairs(inputs) do
-		keys[input] = true
+		if not (stay and input == "P2 Up") then keys[input] = true end
 	end
 	return keys
 end

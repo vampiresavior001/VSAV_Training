@@ -160,8 +160,8 @@ M.texts = {
   ["Specify an action to be performed after the dummy blocks or is hit.\nSame timing machinery as Reversal, minus the wake-up."] =
     "ダミーがガード・やられの後に出す行動を選ぶ。\nタイミングのしくみはリバーサルと同じで、起き上がりだけ対象外。",
   -- Guard Action Type: Counter Attack - Recording
-  ["A recording will be played after the dummy guards or is hurt on the ground.\nNot after an air guard, an air hit, a knockdown or a throw.\nThe recording played can be set in the 'Recording' tab.\nThis can be specified or random."] =
-    "ダミーが地上でガードした後と、地上でやられた後に、録画を再生する。\n空中でのガードややられ、ダウン、投げられた後は再生しない。\nどの録画かは、録画タブで決める。1つに決めても、ランダムでもよい。",
+  ["A recording will be played after the dummy guards or is hurt on the ground.\nNot after an air hit, a knockdown or a throw. After Air Guard says what\nhappens after a guard in the air.\nThe recording played can be set in the 'Recording' tab.\nThis can be specified or random."] =
+    "ダミーが地上でガードした後と、地上でやられた後に、録画を再生する。\n空中でのやられ、ダウン、投げられた後は再生しない。空中でガードした後は、「空中ガードの後」で決める。\nどの録画かは、録画タブで決める。1つに決めても、ランダムでもよい。",
   -- Guard Action Type: PB Recording
   ["After it guards, the dummy does the push block set in Push Block Type (none if\nthat is None), then a recording is played.\nAfter it is hurt or wakes up, the recording is played without a push block.\nThe recording played can be set in the 'Recording' tab.\nThis can be specified or random."] =
     "ダミーがガードすると、「AGの押し方」で選んだAGを行い、その後に録画を再生する。\n「AGの押し方」が「なし」なら、AGは行わない。\nやられ・起き上がりの後は、AGなしで録画を再生する。\nどの録画かは、録画タブで決める。1つに決めても、ランダムでもよい。",
@@ -177,6 +177,9 @@ M.texts = {
   -- Guards Before Action
   ["How many hits in a row the dummy guards before its guard action answers a\nguard. 1 answers every guard. A Reversal or Counter Attack needs a gap after\nthat hit: with none, the next hit can catch the dummy's input.\nStarts over when the dummy is hit, once it has acted, and 12 Ticks after it\ncan act (later while the attacker is still in an attack).\nAfter a hit and on wake-up the count holds nothing back."] =
     "反撃するまでに続けてガードするヒット数。1なら、ガードするたびに反撃する。\nリバーサルとカウンターは、隙間の直前のヒット数に合わせる。隙間が無いと、入力の途中に次の攻撃が当たることがある。\n数え直すのは、食らったとき、反撃した後、動けるようになって12Tick後（相手が攻撃中なら、その後）。\n食らった後と起き上がりの反撃は、数に関係なく出る。",
+  -- After Air Guard
+  ["Whether Guard Action Type also answers a guard in the air.\nNo Action: it does not.\nIn the Air: on the first Tick the dummy can act, before it lands. What the\ncharacter cannot do in the air does not come out.\nOn Landing: on the first Tick back on the ground.\nChar. Specific: once the dummy stands after the landing, on both."] =
+    "ダミーが空中でガードした後にも、「反撃」で選んだことをするか。\n反撃しない：何もしない。\n空中で反撃：空中で動けるようになったら、すぐに出す。そのキャラが空中で出せないものは出ない。\n着地で反撃：着地したら、すぐに出す。\nどちらを選んでも、「必殺技」の種類は、着地して立ってから出す。",
   -- Random Start Wait
   ["Waits a random number of game Ticks, 0 up to this, before the dummy's own\naction starts - drawn again every time. 0 is off: as fast as before.\nReversal and Counter Attack of every kind, and each Loop Steps lap.\nDefence never waits: Guard, Push Block, Guard Cancel, throw tech.\nA reversal that waits goes in once the dummy can act, so it is never sooner\nthan its input takes. The same setting as Recording > Random Start Wait."] =
     "ダミーが行動を始める前に、0からこの値までのTickをランダムに待つ。毎回引き直す。0で無効（最速のまま）。\n対象：リバーサルとカウンターの全種類、「ステップをループ」の各周。ガード、AG、GC、投げ抜けは待たない。\n待った反撃は、動けるようになってから入力する。その入力にかかる時間より早くは出ない。\n録画タブの「開始前のランダム待ち」と同じ設定。",

@@ -867,23 +867,31 @@ emu.registerbefore(function()
 	-- - Recording plays, nothing of the dummy's own runs (the branch below), so
 	-- a hit in the middle left the take pressing into hit stun, and nothing
 	-- armed after it. Action Steps start over on the next trigger instead; so
-	-- does this now: the frame P2 goes into hit or block stun ($05 from zero,
-	-- the byte macro.lua's loop waits on), the playback stops and the dummy's
-	-- own settings run again from this frame - the stun it is in is the next
-	-- trigger, and the take starts from its first frame when it ends. A
-	-- playback of the player's own reads Guard Action 'none' (dummyState.lua)
-	-- and is left alone.
+	-- does this now: on a frame that finds P2 in hit or block stun, or thrown,
+	-- the playback stops and the dummy's own settings run again from this
+	-- frame - the stun it is in is the next trigger, and the take starts from
+	-- its first frame when it ends. A playback of the player's own reads Guard
+	-- Action 'none' (dummyState.lua) and is left alone.
+	--
+	-- By the state, not by $05 leaving zero (until v11.7.44). A gap of a Tick or
+	-- two between two stuns can pass with no frame seeing that zero, a start can
+	-- be decided on a frame that is already in the next stun, and one that waits
+	-- out Random Start Wait can be overtaken by it. The take then ran on inside
+	-- the stun: no push block went out, and nothing started after it. Left alone
+	-- are the last Tick of a stun ($06 = 4), where the window after a knockdown
+	-- opens, and P2's own throw ($05 = 4), which is part of the take.
 	globals.rec_counter_cut = false
 	do
 		local _st = memory.readbyte(0xFF8805)
 		local _ga = globals.dummy ~= nil and globals.dummy.guard_action or nil
-		if globals.macroLua.playing == true and globals.rec_counter_st == 0 and _st ~= 0
+		if (globals.macroLua.playing == true or globals.macroLua.starting == true)
+		   and _st ~= 0 and _st ~= 4
+		   and not (_st == 2 and memory.readbyte(0xFF8806) == 4)
 		   and (_ga == 'recording on reversal' or _ga == 'recording on counter'
 		        or _ga == 'recording on pushblock') then
 			globals.macroLua.stop_all_playback()
 			globals.rec_counter_cut = true
 		end
-		globals.rec_counter_st = _st
 	end
 
 	if globals.recordingWizard ~= nil and globals.recordingWizard.is_active() then

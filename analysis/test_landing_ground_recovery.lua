@@ -21,7 +21,7 @@ assert(loadstring(csrc:sub(first, last + 3)))()
 -- Use the production predictor for the recorded grounded values, rather than
 -- assuming that it returns nil when $38 says the character is on the floor.
 local gsrc = assert(io.open("guardCancel.lua")):read("*a")
-first = assert(gsrc:find("local function ticks_to_landing()", 1, true))
+first = assert(gsrc:find("local function ticks_to_landing(", 1, true))
 last = assert(gsrc:find("\nend", first, true))
 local predict = assert(loadstring(gsrc:sub(first, last + 3)
 	.. "\nreturn ticks_to_landing"))()

@@ -116,6 +116,18 @@ assert(k1 and k2, "kd_delay_ticks が guardCancel.lua に見つからない")
 -- and actionSequenceRunnerModule as globals here, upvalues in the game.
 local kd_src = gsrc:sub(k1, k2 + 4):gsub("^local function kd_delay_ticks", "function kd_delay_ticks")
 GA = {}
+-- The motion and the button the rows name; [5] sets its own.
+local stick, button = "forward dash", "HP"
+function GA.stick() return stick end
+function GA.button() return button end
+-- The real test for a dash with no button (v11.7.45), and what it reads.
+for _, part in ipairs({ { "local NEEDS_TAP_EDGE = {", "\n}\n" }, { "local function is_plain_dash()", "\nend\n" },
+                        { "function GA.dash_alone()", "\nend\n" } }) do
+	local a = gsrc:find(part[1], 1, true)
+	local b = a and select(2, gsrc:find(part[2], a, true))
+	assert(a and b, part[1] .. " が guardCancel.lua に見つからない")
+	assert(loadstring((gsrc:sub(a, b):gsub("^local ", ""))))()
+end
 local arm_dash = 13
 function dash_attack_ticks() return arm_dash end
 local first_wait = nil
@@ -147,6 +159,22 @@ first_wait = nil
 eq("Character Specific には足さない", kd("Character Specific Reversal", 10, 7), 10)
 eq("Push Block には足さない", kd("pb", 10, 7), 10)
 eq("数でない設定は 0", kd("reversal", nil, 7), 0)
+-- Button Wait and Random Delay are the button's: a dash with none waits for neither.
+button = "none"
+for _, m in ipairs({ "forward dash", "back dash", "forward dash cancel", "back dash cancel" }) do
+	stick = m
+	eq("ボタンなしの " .. m .. " は待たない (Auto / 14 / カウンタ 10)",
+		kd("reversal", -1, 5) .. " " .. kd("reversal", 14, 7) .. " " .. kd("counter", 10, 3), "0 0 0")
+end
+eq("Action Steps の 1 歩目の Wait は、ボタンが無くてもその歩のもの", (function()
+	first_wait = 10
+	local v = kd("sequence", 0, 7)
+	first_wait = nil
+	return v
+end)(), 10)
+stick = "up forward"
+eq("ダッシュ以外は、ボタンが無くても今までどおり (14 + 7)", kd("reversal", 14, 7), 21)
+stick, button = "forward dash", "HP"
 
 -- ---------------------------------------------------------------------------
 print("[3] GA.btn_rd_roll - Specified の反撃とカウンタだけ引く")
@@ -262,7 +290,7 @@ ram[CID] = 0
 -- ---------------------------------------------------------------------------
 print("[5] GA.rsw_defer -> runner (本物の kd_delay_ticks で)")
 local s1 = gsrc:find("function GA.rsw_draw()", 1, true)
-local s2 = gsrc:find("function GA.rsw_defer()", 1, true)
+local s2 = gsrc:find("function GA.rsw_defer(_start)", 1, true)
 local e2 = s2 and gsrc:find("\nend", s2, true)
 assert(s1 and s2 and e2, "GA.rsw_draw / GA.rsw_defer が guardCancel.lua に見つからない")
 DASH_CANCEL_REVERSE = { ["forward dash cancel"] = "back", ["back dash cancel"] = "forward" }
@@ -270,9 +298,7 @@ BUTTON_LEVER_DIR = {}
 function kd_press_base() return 1 end
 function kd_holds_direction() return true end
 debugKnockdownModule = { mark_write = function() end }
-local stick, button = "forward dash", "HP"
-function GA.stick() return stick end
-function GA.button() return button end
+stick, button = "forward dash", "HP"
 assert(loadstring(gsrc:sub(s1, e2 + 4)))()
 -- The real runner from here on: rsw_defer hands it the arm's numbers.
 actionSequenceRunnerModule = R
@@ -299,6 +325,27 @@ math.random = real_random
 free()
 run(80)
 eq("数値: 押し - 動作の最後 (= 9 + 3)", gap("HP"), 12)
+
+-- With no button the runner's start waits for neither row either: the last tap comes on
+-- the Tick it does at 0.
+local function last_tap(gd, rd)
+	reset("reversal")
+	button = "none"
+	globals.options = { counter_attack_lever = 1, gc_delay = gd }
+	training_settings.random_start_wait = 10
+	training_settings.button_random_delay = rd
+	math.random = function(a, b) return 6 end
+	GA.btn_rd = GA.btn_rd_roll()
+	local took = GA.rsw_defer()
+	math.random = real_random
+	free()
+	run(80)
+	button = "HP"
+	return took and log[#log].tick
+end
+local at0 = last_tap(0, 0)
+eq("ボタンなしのダッシュ: Auto + 乱数でも 0 と同じ Tick", last_tap(-1, 8), at0)
+eq("  20 + 乱数でも 0 と同じ Tick", last_tap(20, 8), at0)
 training_settings.random_start_wait = 0
 training_settings.button_random_delay = 0
 ram[CID] = 0
@@ -411,7 +458,11 @@ eq("アームで rsw_defer の前に引く", a_draw ~= nil and a_defer ~= nil an
 -- The reactive fallback: drawn right in front of the queue it makes.
 local q = "GA.btn_rd = GA.btn_rd_roll()\n\t\t\t\t_defender.counter.sequence = ga_sequence(_stick, _button, delay_type, 0)"
 eq("反応経路でも積む直前に引く", gsrc:find(q, 1, true) ~= nil, true)
-eq("引くのはこの 2 か所だけ", count(gsrc, "GA.btn_rd = GA.btn_rd_roll()"), 2)
+-- After Air Guard (v11.7.45): no arm behind it, so it draws for itself, right in front
+-- of the rsw_defer that reads the draw.
+eq("空中ガードの後でも rsw_defer の直前に引く",
+	gsrc:find("GA.btn_rd = GA.btn_rd_roll()\n\t\tGA.air_run = GA.rsw_defer(_start)", 1, true) ~= nil, true)
+eq("引くのはこの 3 か所だけ", count(gsrc, "GA.btn_rd = GA.btn_rd_roll()"), 3)
 -- Since the Specified Loop (2026-10-14) the Specified options are built in
 -- GA.specified_extras, shared with every lap. rsw_defer hands it the arm's own
 -- draw (GA.btn_rd); a lap hands it its own fresh one.

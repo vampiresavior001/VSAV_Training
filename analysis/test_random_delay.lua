@@ -268,12 +268,12 @@ training_settings.action_patterns = nil
 -- ---------------------------------------------------------------------------
 print("[7] 配線")
 local gsrc = slurp("guardCancel.lua")
-local d = gsrc:find("function GA.rsw_defer()", 1, true)
+local d = gsrc:find("function GA.rsw_defer(_start)", 1, true)
 local d_end = d and gsrc:find("\nend", d, true)
 local body = (d and d_end) and gsrc:sub(d, d_end) or ""
 local pp = body:find('actionSequenceRunnerModule.prepick("reversal")', 1, true)
 local dr = body:find('actionSequenceRunnerModule.draw_first_delay("reversal")', 1, true)
-local zero = body:find("if _w <= 0 then return false end", 1, true)
+local zero = body:find("if _w <= 0 and _start == nil then return false end", 1, true)
 eq("先にパターンを選ぶ", pp ~= nil, true)
 eq("1 歩目の Random Delay を Random Start Wait に足す", dr ~= nil and pp ~= nil and pp < dr, true)
 eq("合計 0 なら今どおりアームへ", zero ~= nil and dr ~= nil and dr < zero, true)
