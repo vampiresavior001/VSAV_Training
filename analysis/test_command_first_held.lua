@@ -21,12 +21,12 @@
 --   [6] 22, whose Down has to be pressed, with the Pose on it
 --   [7] a string: nothing of the command goes in while the next hit is guarded
 --   [8] six commands that begin with the direction held, and a wait of one or the other ending on
---       every Tick: the second one goes in all the same, on the last Tick it can. And the waits as
---       they come
+--       every Tick: the second one goes in all the same, on the last Tick it can. And the waits as they come
 --   [9] a later step and a Loop lap: the command is taken whenever the waits run out
 --   [10] a lap of a Specified Loop, aimed at a landing or handed over on the ground: the same
 --   [11] a later step aimed at a landing, with its Tick of nothing in front: the same
---
+--   [12] a long reaction ($142 = 0x0A), where a new lever press shortens it
+--   [13] [14] a Forward the 623 still counts (a second guard, a lap): the 236 comes out, not the 623
 -- Run from scripts/ - the reads below are relative.
 --   cd scripts && lua5.1 ../analysis/test_command_first_held.lua
 local T = dofile("../analysis/whole_tool.lua")
@@ -567,6 +567,126 @@ for _, v in ipairs({ { "着地の 236、レバー方向も下", DOWN, { 2, 3, 6 
 		for n = 0, now - 1 do if log[n].new ~= 0 then in_vain = in_vain + 1 end end
 	end end end
 	eq(v[1] .. ": 出た回数 / 回数、出なかった押し", taken .. " / " .. all .. "、" .. (in_vain - taken), all .. " / " .. all .. "、0")
+end
+
+T.print("[12] 長いやられ (カオスフレアなど): 新しいレバー入力がやられを削っても、動ける 1 つ前の Tick に成立する")
+-- A reaction with $142 = 0x0A goes on into $07 = 0x0C (ROM 0x024864), where a new lever press takes
+-- 1 to 32 off $15c (ROM 0x0260BC). `take` is what every press takes here. `into` is how many Ticks
+-- of hit stun run before the sub-phase: 21 is what Chaos Flare does, 8 is shorter than the time the
+-- tool takes to begin, so that the first direction is pressed inside it.
+local rw = function(a) return rb(a) * 0x100 + rb(a + 1) end
+local function long(take, into)
+	local done
+	return function(k)
+		if k == 0 then done = nil end
+		if k < 17 then
+			T.hit(P1, P2, k, false)                                     -- contact and hit stop, a normal's
+			if k == 5 then wb(P2 + 0x142, 0x0A) ; wb(P2 + 0x54, 0x40) end
+		elseif k == 17 then wb(P2 + 6, 2) ; wb(P2 + 7, 2) ; wb(P1 + 6, 0) ; wb(P1 + 7, 0) ; wb(P1 + 0x105, 0)
+		elseif k == 17 + into then wb(P2 + 7, 0x0C) ; ww(P2 + 0x15C, 0x12)
+		elseif k > 17 + into and done == nil then
+			-- What the Tick before pressed anew, then the Tick itself.
+			local t = rw(P2 + 0x15C) - (rb(P2 + 0x127) % 16 ~= 0 and take or 0) - 1
+			if t < 0 then done = k ; ww(P2 + 0x15C, 0) ; wb(P2 + 7, 4) else ww(P2 + 0x15C, t) end
+		elseif done and k == done + 1 then wb(P2 + 6, 4) ; wb(P2 + 7, 0)
+		elseif done and k == done + 2 then
+			wd(P2 + 4, 0x02000000) ; wb(P2 + 0x54, 0) ; wb(P2 + 0x174, 5) ; cmd.free = now
+		elseif done then if rb(P2 + 0x174) > 0 then wb(P2 + 0x174, rb(P2 + 0x174) - 1) end end
+	end
+end
+for _, into in ipairs({ 21, 8 }) do for _, take in ipairs({ 0, 8, 16, 32 }) do
+	for _, v in ipairs({ { "623、レバー方向も前", DPF, FORWARD, { 6, 2, 3 } }, { "623、レバー方向なし", DPF, 1, { 6, 2, 3 } },
+	                     { "236、レバー方向も下", QCF, DOWN, { 2, 3, 6 } }, { "63214、レバー方向なし", HCB, 1, { 6, 3, 2, 4 } } }) do
+		eq("硬直 " .. into .. " Tick で 0x0C、削る量 " .. take .. "、" .. v[1], every(HIT, { counter_attack_stick = v[2], dummy_neutral = v[3] },
+			{ steps = v[4], who = 0x05, scene = long(take, into), free = 300 }), "すべて")
+	end
+end end
+
+-- A charge of two directions: with Back counted the last direction is all that is awaited, and the
+-- reaction is not where it goes in.
+for _, take in ipairs({ 0, 16 }) do
+	local ok, all, lost = 0, 0, {}
+	for shift = 0, 3 do for _, draw in ipairs({ 14, 19 }) do
+		play(HIT, with(STEPS("Cobra Blow", "6"), { dummy_neutral = BACK }), { who = 0x06, steps = { 6, 2, 3 }, draw = draw, scene = long(take, 21), free = 300 }, shift)
+		all = all + 1
+		if cmd.charge == cmd.free - 1 then ok = ok + 1
+		elseif #lost < 4 then lost[#lost + 1] = shift .. ":" .. draw .. " " .. tostring(cmd.charge and cmd.charge - cmd.free) .. " " .. lines(cmd.free - 22, cmd.free) end
+	end end
+	eq("削る量 " .. take .. "、46、レバー方向が後ろ", ok .. "/" .. all .. (#lost > 0 and "  " .. table.concat(lost, ", ") or ""), all .. "/" .. all)
+end
+
+T.print("[13] 2 発目のガードが反撃のボタンの Tick に当たった後: 残った方向が別のコマンドにならない")
+-- Two guards of a jab, the second one's contact on the Tick the answer to the first is pressed
+-- (k = 29, one before free), or one Tick either side. That answer's Forward is counted as the first
+-- direction of a 623, the Pose's Down as the second, and the next answer's Down-Forward finished it:
+-- the DP came out instead (in the game, 1 of 60 rounds; automated inputs, 2026-12-31).
+local function cut_off(second)
+	return function(k)
+		if k < second then guarded(0, 14)(k) else guarded(0, 14)(k - second + 5) end
+	end
+end
+do
+	local ok, all, lost = 0, 0, {}
+	for _, second in ipairs({ 28, 29, 30 }) do
+		for shift = 0, 3 do for _, draw in ipairs({ 14, 17, 19 }) do
+			play(1, { counter_attack_stick = QCF, dummy_neutral = DOWN }, { steps = { 2, 3, 6 }, other = { 6, 2, 3 }, draw = draw,
+				scene = cut_off(second), free = second + 25 }, shift)
+			all = all + 1
+			if cmd.punch == cmd.free - 1 and cmd.other_in ~= cmd.punch then ok = ok + 1
+			elseif #lost < 4 then lost[#lost + 1] = second .. ":" .. shift .. ":" .. draw .. " 236 " .. tostring(cmd.punch) .. " 623 " .. tostring(cmd.other_in) .. " free " .. cmd.free .. " " .. lines(40 + shift + second - 2, cmd.free - 1) end
+		end end
+	end
+	eq("236、レバー方向も下", ok .. "/" .. all .. (#lost > 0 and "  " .. table.concat(lost, ", ") or ""), all .. "/" .. all)
+end
+
+T.print("[14] 前の周の前方向を 623 がまだ数えている間: 次の周の 236 は昇龍にならない")
+-- The lap before ends on Forward, which the game counts as the first direction of a 623, and its
+-- move is short (a normal where the fireball is still out): the next lap's Down and Down-Forward
+-- finished the 623 (22 of 71 Soul Fist laps in the game, automated inputs, 2026-12-31).
+for _, pose in ipairs({ { 1, "Pose なし" }, { DOWN, "レバー方向が下" } }) do
+	local ok, all, lost = 0, 0, {}
+	for long = 8, 18, 2 do for shift = 0, 3 do for _, d in ipairs({ { 14, 19 }, { 19, 14 }, { 16, 16 } }) do
+		local laps, seen_at, dp, seen_dp = 0, nil, 0, nil
+		play(1, with(STEPS("Soul Fist", "5"), { dummy_neutral = pose[1], action_steps_loop = true }), { who = 0x05, steps = { 2, 3, 6 }, other = { 6, 2, 3 },
+			draw = d[1], draws = { [OTHER] = d[2] }, scene = function(k)
+				if k <= 40 then guarded(0, 14)(k) end
+				local at = cmd.punch
+				if at ~= nil and at ~= seen_at then seen_at, laps = at, laps + 1 end
+				if cmd.other_in ~= nil and cmd.other_in ~= seen_dp then seen_dp, dp = cmd.other_in, dp + 1 end
+				-- The move it gives: `long` Ticks of it from the one behind the button on.
+				if at == now - 1 then wd(P2 + 4, 0x02000E02) elseif at == now - 1 - long then wd(P2 + 4, 0x02000000) end
+			end }, shift, 250)
+		all = all + 1
+		if dp == 0 and laps >= 4 then ok = ok + 1
+		elseif #lost < 3 then lost[#lost + 1] = long .. ":" .. shift .. ":" .. d[1] .. "/" .. d[2] .. " laps " .. laps .. " 623 " .. dp end
+	end end end
+	eq(pose[2] .. "、ループの 236: 4 周以上出て 623 は 0", ok .. "/" .. all .. (#lost > 0 and "  " .. table.concat(lost, ", ") or ""), all .. "/" .. all)
+end
+
+-- Anakaris' and Jedah's 623 is the guard cancel alone, so a DP counted there gives nothing: their
+-- lap does not wait (the wait held Dio Sega back 10 to 15 Ticks in the game).
+do
+	local without = {}
+	for cid = 0, 15 do if not seq_has_dp(cid) then without[#without + 1] = string.format("%02X", cid) end end
+	eq("ガードの外で 623 の技が無いのはアナカリス (06) とジェダ (0F) だけ", table.concat(without, " "), "06 0F")
+	local sooner, later = 0, 0
+	for long = 8, 18, 2 do for shift = 0, 3 do for _, d in ipairs({ { 14, 19 }, { 19, 14 }, { 16, 16 } }) do
+		local second = {}
+		for i, who in ipairs({ { "Soul Fist", "5", 0x05 }, { "Dio Sega", "15", 0x0F } }) do
+			local laps, seen_at = 0, nil
+			play(1, with(STEPS(who[1], who[2]), { dummy_neutral = DOWN, action_steps_loop = true }), { who = who[3], steps = { 2, 3, 6 }, other = { 6, 2, 3 },
+				draw = d[1], draws = { [OTHER] = d[2] }, scene = function(k)
+					if k <= 40 then guarded(0, 14)(k) end
+					local at = cmd.punch
+					if at ~= nil and at ~= seen_at then seen_at, laps = at, laps + 1 ; if laps == 2 then second[i] = at - cmd.free end end
+					if at == now - 1 then wd(P2 + 4, 0x02000E02) elseif at == now - 1 - long then wd(P2 + 4, 0x02000000) end
+				end }, shift, 250)
+		end
+		if second[1] and second[2] then
+			if second[2] < second[1] then sooner = sooner + 1 elseif second[2] > second[1] then later = later + 1 end
+		end
+	end end end
+	eq("ジェダの 2 周目: モリガンより遅くならず、待ちのある場面では早い", (later == 0 and sooner > 0) and "はい" or (sooner .. " 早い、" .. later .. " 遅い"), "はい")
 end
 
 T.print(fails == 0 and "\n全て通った" or ("\n" .. fails .. " 件 NG"))

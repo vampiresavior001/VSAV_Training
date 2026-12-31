@@ -6,7 +6,7 @@ This guide explains how to use VSAV_Training, a Vampire Savior training mode for
 
 This guide uses **PB (Push Block)**, matching the English UI. Menu options are shown by their on-screen names, such as `Show PB Counter`.
 
-For **v11.7.46 / Fightcade 2's FBNeo / Japanese `vsavj` (970519 Japan)**. Installation instructions are for Windows. Unless stated otherwise, you control P1 and the dummy is P2.
+For **v11.7.47 / Fightcade 2's FBNeo / Japanese `vsavj` (970519 Japan)**. Installation instructions are for Windows. Unless stated otherwise, you control P1 and the dummy is P2.
 
 [New here? Start with installation](#02-install) · [Practice defense: PB / GC](#sasquatch-pb-tutorial) · [Test offense: wake-up pressure](#wakeup-pressure-drill) · [Scope and verification](#verification-scope)
 
@@ -771,7 +771,7 @@ With `Reversal - Specified` and `Counter Attack - Specified`, three rows, in add
 | `Button Wait` | The wait between the motion and the button press, in Ticks, up to 60. `Auto` is offered only for a dash and uses character-specific attack timing |
 | `Random Delay` | The indented row under `Button Wait`. Every reversal or counter draws a fresh number from 0 up to the setting and adds it to `Button Wait` (0–60; 0 is off) |
 
-`Button Wait` and `Random Delay` delay only the button press: for a dash into an attack, the dash itself is not delayed. A dash with `Button = None` always comes out at the earliest Tick, whatever the two rows say. `Random Start Wait` ([4.2](#dummy-guard-action)) delays the whole response instead, and the two can be combined.
+`Button Wait` and `Random Delay` delay only the button press: for a dash into an attack, the dash itself is not delayed. A dash with `Button = None` always comes out at the earliest Tick, whatever the two rows say. A jump or a plain direction with `Button = None` is itself delayed by the two rows, which gives you a delayed jump. `Random Start Wait` ([4.2](#dummy-guard-action)) delays the whole response instead, and the two can be combined.
 
 - Dash attack: `Forward Dash` + `HP` with `Button Wait = Auto` and `Random Delay` at `0-5` adds a newly drawn 0–5 Ticks to the Auto timing.
 - Jump attack: with `Up Forward` + a button, set `Button Wait` to the Tick on which the press may begin and `Random Delay` to the spread, to vary the height at which the jump attack comes out.
@@ -799,7 +799,7 @@ Change one setting at a time at first, and check that the intended attack still 
 `Reversal - Specified` and `Counter Attack - Specified` have a `Loop` row (below `Random Delay`). Set it to `yes` and the dummy performs the same action again each time it ends. Use it to repeat offense such as a dash and attack for PB and GC practice without rebuilding it in Action Steps.
 
 - The first action still starts on the usual trigger (after blocking, being hit or waking up). Turning the row on or closing the menu does not start it.
-- After that, airborne actions repeat on landing (the same as Action Steps' `Auto (Landing)`), and ground actions repeat once the dummy can act again.
+- After that, airborne actions repeat on landing (the same as Action Steps' `Auto (Landing)`), and ground actions repeat once the dummy can act again. A move with a recovery after it lands repeats as that recovery ends.
 - `Button Wait`, `Random Delay` and `Random Start Wait` apply to every repeat, drawn again each time.
 - Set `Loop = no` to stop repeating the action. Opening the menu partway through the repeats stops them too; they start again on the next trigger (see [2.1](#03-controls)).
 - It is separate from Action Steps' `Loop Steps` and `Loop Wait`.
@@ -984,6 +984,8 @@ The Wait selector offers `After / Landing / Rapid / Chain / Cancel / Late Cancel
 **After starts inputs once the dummy can act; Landing aims to complete inputs on landing.** A dash needs multiple directional inputs, so After adds the time required to finish the command after the dummy becomes actionable. Landing predicts touchdown and can start the motion in the air, placing its final input on the landing Tick. Actions that need no advance input, such as a single button press, are entered on the landing Tick.
 
 If landing cannot be predicted, or hitstop causes the advance-input opportunity to be missed, input starts after touchdown. Landing therefore does not always guarantee the earliest action.
+
+Some special moves go into a recovery of their own after they land (a weak `Rolling Buckler`, for one). The game takes no input during it, so Landing times the input for the end of that recovery. Where its length cannot be read, the action can come a few Ticks late.
 
 Available choices depend on the step's position and the preceding action. Auto cannot add a cancel option to a move or make the game accept an action that is not allowed.
 
@@ -2087,7 +2089,7 @@ For reports, include version, P1/P2 characters, which character is on each side,
 - Documentation updated: 2026-12-29. This does not include running the procedures in an emulator.
 - Upstream comparison: [`fc2`, 92980a5](https://github.com/NBeing/VSAV_Training/tree/92980a561a10f81fdaf7c8e8b4e4b956bd1316c6). Earliest-input limitations and existing trainers were checked in [upstream menu.lua](https://github.com/NBeing/VSAV_Training/blob/92980a561a10f81fdaf7c8e8b4e4b956bd1316c6/scripts/menu.lua), and input delivery in [upstream controller.lua](https://github.com/NBeing/VSAV_Training/blob/92980a561a10f81fdaf7c8e8b4e4b956bd1316c6/scripts/controller.lua).
 - The comparison covers source-level features and control methods. An emulator A/B comparison and execution of the infinite-combo definitions were not performed while preparing this manual. The infinite-combo examples reflect use cases supplied by the developer.
-- Fork version: v11.7.46. On 2026-12-30 the labels used in this manual were checked against the target version's scripts. First checked at [351e310 (v11.7.16)](https://github.com/vampiresavior001/VSAV_Training/tree/351e31034a3e4eb067e60c4f74f17ec59277ca20).
+- Fork version: v11.7.47. On 2026-12-31 the labels used in this manual were checked against the target version's scripts. First checked at [351e310 (v11.7.16)](https://github.com/vampiresavior001/VSAV_Training/tree/351e31034a3e4eb067e60c4f74f17ec59277ca20).
 - [English README](../README.md) / [English release notes](RELEASE_NOTES.md).
 - Menus/settings: [menu.lua](../scripts/menu.lua), [config.lua](../scripts/config.lua).
 - Controls: [controller.lua](../scripts/controller.lua), [position.lua](../scripts/position.lua).

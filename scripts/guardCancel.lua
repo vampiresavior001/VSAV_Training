@@ -148,7 +148,11 @@ gc_fires      = 0
 --
 -- THE COUNT STARTS OVER
 --   * when the dummy is hit or thrown
---   * when it has acted: the stun of a guard whose chance was taken is over
+--   * when it has acted: the stun of a guard whose chance was taken is over.
+--     A Reversal / Counter Attack - Recording has acted only once the dummy is
+--     in an action of the take - a jump, an attack, a special, a dash - or the
+--     take has run out: one that the next attack calls off before that leaves
+--     the count standing (gc_guards.recording_ran)
 --   * when the string is over, by the user's own rule for After Hit Guard and
 --     First Guard Only (autoguard.lua, GUARD_HITS_IDLE): 12 Ticks after the
 --     dummy can act, later while the attacker is still in an attack
@@ -197,13 +201,41 @@ function gc_guards.waiting()
 	       or (globals.macroLua ~= nil and globals.macroLua.starting == true)
 end
 
+-- The guard actions that are a take, which the master script calls off when the
+-- next attack catches the dummy (globals.rec_counter_cut).
+function gc_guards.by_recording()
+	local a = globals ~= nil and globals.dummy ~= nil and globals.dummy.guard_action or nil
+	return a == 'recording on reversal' or a == 'recording on counter'
+end
+
+-- $06 while an action of the dummy's own is under way: a jump, a normal, a
+-- special, ES, EX, a dash. Walking, crouching and the guard pose (0x0C) are none
+-- of these, and the dummy can still guard in them.
+gc_guards.ACTIONS = { [0x06] = true, [0x0A] = true, [0x0E] = true, [0x10] = true,
+                      [0x12] = true, [0x14] = true }
+
+-- From the master script: a take drove the dummy on the frame before, and this
+-- one does not find the dummy in a stun. still: the take has not run out yet.
+-- rec_from is $06 as the take took over - the landing after an air guard is a
+-- jump's $06 too, and is not the take's doing.
+function gc_guards.recording_ran(still)
+	if not gc_guards.by_recording() then return end
+	local _05, _06 = memory.readbyte(0xFF8805), memory.readbyte(0xFF8806)
+	if still and _05 ~= 4                                          -- its own throw
+	   and not (_05 == 0 and (memory.readbyte(0xFF8905) ~= 0       -- attacking
+	                          or _06 ~= gc_guards.rec_from and gc_guards.ACTIONS[_06])) then
+		return
+	end
+	gc_guards.spent = true
+end
+
 -- Every Tick of P2.
 function gc_guards.tick()
 	local g = gc_guards
 	local _05 = memory.readbyte(0xFF8805)
 	if _05 == 0 then
 		if g.stun ~= nil then                        -- the first Tick it can act
-			if g.stun == "guard" and (g.taken or g.out) then g.spent = true end
+			if g.stun == "guard" and (g.out or g.taken and not g.by_recording()) then g.spent = true end
 			g.stun, g.contact, g.out, g.idle = nil, false, false, 0
 		elseif memory.readbyte(0xFF8905) ~= 0 then   -- attacking: not idle
 			g.idle = 0
@@ -397,8 +429,10 @@ end
 -- in "Special Attack" until the machine resets. Since 0xFF8805 == 0x02 is
 -- exactly the state a reversal comes out of, the byte has to be cleared
 -- rather than waited out. Cancelling recovery is what a reversal does anyway.
-local function poke_special(move_value, move_strength)
+local function poke_special(move_value, move_strength, start_buttons)
 	local state = state_of_move(move_value, move_strength)
+	-- The kicks the game is to be told this move was started with (GA.start_buttons_tick).
+	guard_action_input.start_buttons = start_buttons and { move = move_value, buttons = start_buttons } or nil
 	memory.writebyte(0xFF8902, move_strength)
 	memory.writebyte(0xFF8906, move_value)
 	-- Character Specific skips command recognition, so throw
@@ -709,12 +743,13 @@ local function run_one_frame_special()
 		return
 	end
 
-	poke_special(move_value, move_strength)
+	poke_special(move_value, move_strength, selected_move.start_buttons)
 
 	pending_retry = {
 		frame         = globals.current_frame,
 		move_value    = move_value,
 		move_strength = move_strength,
+		start_buttons = selected_move.start_buttons,
 	}
 end
 run_one_frame_special_ref = run_one_frame_special   -- see the forward declaration above
@@ -752,7 +787,7 @@ local function retry_if_swallowed()
 		memory.readbyte(0xFF8974) > 0
 
 	if swallowed then
-		poke_special(pending_retry.move_value, pending_retry.move_strength)
+		poke_special(pending_retry.move_value, pending_retry.move_strength, pending_retry.start_buttons)
 	end
 	pending_retry = nil
 end
@@ -1977,6 +2012,35 @@ local function hs_0c_arm_at()
 	return _v
 end
 
+-- A LONG REACTION'S MOTION IS NOT THROWN AWAY AND PUT IN AGAIN (v11.7.47).
+--
+-- A reaction with $142 = 0x0A goes on into the 0x0C sub-phase (ROM 0x024864; Chaos Flare has it
+-- from the hit stop on), and there a new lever press is the game's mash-out: it takes 1 to 32 off
+-- $15c (table at 0x0283C4, 8 or more 1 time in 4; ROM 0x0260BC). The motion queued again as $15c
+-- ran low was cut to two Ticks by its own Forward, and the Down was never read (Morrigan's 623
+-- after a Chaos Flare: 7 of 36 did not come out, and 12 of 36 with Pose Forward). So the motion
+-- that is already in is walked instead (GA.walk), its first direction staying in: taken over before
+-- the sub-phase it is no new press at all. It goes on once $15c runs low, or the reaction is cut
+-- short. Only a command the game has counted the beginning of: a dash, 22, 360 and a button list are
+-- armed at $15c as before.
+function BLK.long_reaction()
+	return memory.readbyte(0xFF8806) == 0x02
+	   and (memory.readbyte(0xFF8807) == 0x0C or memory.readbyte(0xFF8942) == 0x0A)
+end
+function BLK.long_hold()
+	if hs_0c_armed or memory.readbyte(0xFF8805) ~= 0x02 or not BLK.long_reaction()
+	   or memory.readbyte(0xFF8940) ~= 0x00 or memory.readbyte(0xFF89A7) ~= 0
+	   or hit_ends_in_knockdown() then return end
+	local _d = player_objects and player_objects[2]
+	local _q = _d and _d.pending_input_sequence
+	if _q == nil or not _q.hold_last or _q.released or _q.kd_tick then return end
+	local _cmd = actionSequenceRunnerModule.counted(_q.sequence)
+	if _cmd == nil or _cmd == actionSequenceRunnerModule.TAPS then return end
+	_q.walk, _q.second_at, _q.long = _cmd, nil, true
+	-- And the arm at $15c would throw it away.
+	hs_0c_armed = true
+end
+
 local KD_ARM_AT = 23
 
 -- SECOND ARMING POINT, FOR THE ROLLING WAKE-UP.
@@ -2763,6 +2827,23 @@ function GA.ag_reaim()
 	if GA.ag_own and _st == 4 and memory.readbyte(P2_INPUT_WORD + 1) % (_back * 2) >= _back then
 		memory.writebyte(0xFF89F8, 0)
 		GA.ag_kept = true
+	end
+end
+
+-- THE BUTTONS A WRITTEN MOVE WAS STARTED WITH (v11.7.47). Felicia's 22+KK records the kicks it was
+-- started with on its first Tick ($27 = $126 & 0x70, ROM 0x03F50C) and goes on while those are the
+-- ones held (0x03F55E). A poke presses none, so nothing held is what it read: it went on for ever,
+-- the meter climbing. The row names what it is told instead (charMoves.lua start_buttons), and
+-- nothing held then ends it, as a tap does.
+function GA.start_buttons_tick()
+	local _w = GA.start_buttons
+	if _w == nil then return end
+	local _ph = memory.readbyte(0xFF8807)
+	if memory.readbyte(0xFF8806) ~= 0x0E or memory.readbyte(0xFF8906) ~= _w.move or _ph > 0x02 then
+		GA.start_buttons = nil
+	elseif _ph == 0x02 then
+		if memory.readbyte(0xFF8827) == 0 then memory.writebyte(0xFF8827, _w.buttons) end
+		GA.start_buttons = nil
 	end
 end
 
@@ -5101,10 +5182,14 @@ memory.registerexec(0x02211A, function()
 	GA.ag_reaim()
 	-- Gallon's Beast Cannon turns after a Guard Cancel (GA.bc_turn_tick, above).
 	GA.bc_turn_tick()
+	-- A written 22+KK is told the kicks it was started with (GA.start_buttons_tick).
+	GA.start_buttons_tick()
 	-- The hits guarded in a row (Guards Before Action).
 	gc_guards.tick()
 	-- What the game has counted of P2's commands (GA.walk).
 	actionSequenceRunnerModule.note_commands()
+	-- A long reaction: the motion that is in is walked from here on (BLK.long_hold).
+	BLK.long_hold()
 
 	-- Hit counter, maintained here so it is per TICK and cannot miss a short
 	-- freeze the way a once-per-frame check would.
@@ -5821,6 +5906,10 @@ memory.registerexec(0x02211A, function()
 			-- owns(): also a Specified start delayed by Random Start Wait.
 			if _d0 == nil
 			   or not actionSequenceRunnerModule.owns(globals.dummy.guard_action) then
+				-- A record held through a landing recovery is not kept for the reaction to
+				-- come back: it would go in then, long after what it was aimed at.
+				local _q = _d0 ~= nil and _d0.pending_input_sequence
+				if _q and _q.land_held then _d0.pending_input_sequence = nil end
 				break
 			end
 			actionSequenceRunnerModule.service(_d0)
@@ -5841,6 +5930,24 @@ memory.registerexec(0x02211A, function()
 			seq_held_btn = nil
 			seq_held_btn_until = nil
 			local _i = _s0.current_frame or 1
+			-- AIMED AT A TOUCHDOWN THAT RUNS INTO A SPECIAL'S LANDING RECOVERY, where nothing
+			-- is taken (actionSequenceRunner.landing_hold).
+			if _s0.seq_land_lead ~= nil then
+				local _h, _hl = actionSequenceRunnerModule.landing_hold(_s0)
+				if _h == "drop" then
+					_d0.pending_input_sequence = nil
+					break
+				end
+				if _h == "wait" then
+					if _hl ~= nil then assert_input_bits((entry_to_bits(_hl)), 0) end
+					return
+				end
+				if _h ~= nil then
+					assert_input_bits((entry_to_bits(_h)), 0)
+					return
+				end
+				_i = _s0.current_frame or 1
+			end
 			-- A DASH AIMED AT THE END OF THE DUMMY'S OWN MOVE (seq_free_aim, set
 			-- by the runner's Auto (After) for a ground dash; user, 2026-10-16:
 			-- "最速ダッシュは欲しいです"). Its run-up went in while the move ended;
@@ -6096,7 +6203,9 @@ memory.registerexec(0x02211A, function()
 				-- crossovers threw with it (Auto-Flip on, v11.7.33_6). On the ground with $0B not
 				-- yet the side the opponent is on, that turn is still to come: the
 				-- lever goes in, the button waits for the Tick after (two at most).
-				if _pb ~= 0 and _s0.seq_through_freeze
+				-- The same for a button held back through a landing recovery (land_held): a
+				-- normal pressed on the Tick of the turn is lost too (Gallon, Morrigan, measured).
+				if _pb ~= 0 and (_s0.seq_through_freeze or _s0.land_held)
 				   and memory.readbyte(0xFF8838) == 0 and facing_unsettled() then
 					_s0.turn_hold = (_s0.turn_hold or 0) + 1
 					if _s0.turn_hold <= 2 then
@@ -6557,8 +6666,12 @@ memory.registerexec(0x02211A, function()
 				-- Direction now, button on the next tick - the free tick, where
 				-- her input window finally is. Handed to the same deferred path
 				-- the normals use. A dash with no button has its second tap there
-				-- instead: the game takes no dash from it a tick sooner.
-				assert_input_bits(GA.dash_alone() and 0 or _plev, 0)
+				-- instead: the game takes no dash from it a tick sooner. An Action
+				-- Steps dash with no button is one of those too (v11.7.45 did the
+				-- Specified ones only: hers from a wake-up never came out).
+				local _bare = GA.dash_alone()
+					or (globals.dummy.guard_action == 'sequence' and is_plain_dash() and GA.button() == "none")
+				assert_input_bits(_bare and 0 or _plev, 0)
 				fast_press_lg  = memory.readbyte(0xFF8081)
 				fast_press_fref = facing_for_input()
 				GA.fast_press_raw = GA.pending_raw()
@@ -8743,9 +8856,18 @@ function GA.walk_from(_q)
 end
 function GA.walk(_q, _late)
 	if memory.readbyte(0xFF8805) ~= 2 then return end
+	-- A long reaction (BLK.long_hold): the first direction stays in until $15c runs low or the
+	-- reaction is cut short, and none of it counts against HOLD_LIMIT.
+	if _q.long and BLK.long_reaction() and memory.readbyte(0xFF8807) ~= 0x04
+	   and (memory.readbyte(0xFF8807) ~= 0x0C or memory.readword(0xFF895C) > hs_0c_arm_at()) then
+		_q.held = 0
+		assert_input_bits((entry_to_bits(_q.sequence[1])), 0)
+		return
+	end
 	local _now, _s = memory.readbyte(0xFF8081), _q.sequence
 	if _q.second_at ~= nil and (_now - _q.second_at) % 256 > 127 then _q.second_at = nil end
-	if _q.second_at == nil and (_late or not actionSequenceRunnerModule.loses(_q.walk, 0, 1)) then
+	if _q.second_at == nil and (_late or not (actionSequenceRunnerModule.loses(_q.walk, 0, 1)
+	   or actionSequenceRunnerModule.dp_in_the_way(_q.walk))) then
 		_q.second_at, _q.whole = _now, actionSequenceRunnerModule.last_awaited(_q.walk)
 	end
 	local _n = _q.whole and kd_press_offset() <= kd_press_base() and #_s or #_s - 1
@@ -9499,6 +9621,7 @@ function GA.after_load(slot)
 	-- On their way when the state was loaded: into the game that is gone.
 	hs_flush_q, fast_press_q, fast_press_lg = {}, {}, nil
 	gc_delayed, pending_retry, pending_palette, pending_wakeup_flag_zero = nil, nil, nil, nil
+	GA.start_buttons = nil
 	seq_held_lever, seq_held_btn, seq_held_btn_until = nil, nil, nil
 end
 

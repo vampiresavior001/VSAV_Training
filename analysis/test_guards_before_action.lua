@@ -22,6 +22,8 @@
 --       (v11.7.43 answered at 0%, and did not push with two of the recordings)
 --   [7] a restored state goes on counting from where it was saved
 --   [8] the readout, the setting, the menu row, the 12 Ticks
+--   [9] a take that is called off before the dummy acts in it does not use up
+--       the count: the next guard is a chance again
 --
 -- Run from scripts/ - the reads below are relative.
 --   cd scripts && lua5.1 ../analysis/test_guards_before_action.lua
@@ -323,6 +325,106 @@ do
 	fh:close()
 	eq("区切りの Tick 数は「2発目からガード」と同じ", tostring(gc_guards.IDLE), idle)
 end
+
+print("[9] 録画の反撃: ダミーが動き出す前に次の攻撃が来た回は、使ったことにしない")
+-- The take these scenes play: walk back, then stand. Written over the shipped one, which
+-- a match of this file's own does not act on anyway, so that whatever is on disk does not count.
+local store = package.loaded["./scripts/recordingStore"]
+local kept = store.read("Morrigan/slot_1.mis")
+store.write("Morrigan/slot_1.mis", "# walk back\n\n< # Player 1\nW80\n\n/ # Player 2\nL.L.L.L.W70,\n\n>\n")
+-- Which contacts the take drove the dummy behind, after their stun was over. The take's own
+-- action - an attack, as $105 and $06 show one - comes `acts` Ticks into it.
+local function ran_behind(set, contacts, shift, acts)
+	fresh(set, contacts, shift)
+	local out, seen, frames, driven, attacking = {}, {}, 0, 0, false
+	also = function(n)
+		-- The game takes $174 down on every Tick (0x02247E); this file's match
+		-- only while the dummy is free, and a Reversal waits for it to rise.
+		local w = memory.readbyte(P2 + 0x174)
+		if w > 0 and memory.readbyte(P2 + 5) == 2 then wb(P2 + 0x174, w - 1) end
+		for _, c in ipairs(list) do
+			if n == c[1] and attacking then attacking = false wb(P2 + 0x105, 0) end
+		end
+		local m = globals.macroLua
+		if m == nil or m.playing ~= true or globals.rec_counter_cut then driven = 0 return end
+		frames = frames + 1
+		if memory.readbyte(P2 + 5) == 0 then
+			driven = driven + 1
+			if driven == acts then attacking = true wb(P2 + 0x105, 1) wb(P2 + 6, 0x0A) end
+		end
+		for i, c in ipairs(list) do
+			local nxt = list[i + 1]
+			if n >= c[1] + 25 and not (nxt ~= nil and n >= nxt[1]) and not seen[i] then seen[i] = true; out[#out + 1] = i end
+		end
+	end
+	play(120)
+	if attacking then wb(P2 + 0x105, 0) end
+	return table.concat(out, " "), frames
+end
+for _, a in ipairs({ { 5, "リバーサル・録画を再生" }, { 9, "カウンター・録画を再生" } }) do
+	local short, long, idle = {}, {}, {}
+	for shift = 0, 3 do
+		-- One free Tick behind the second guard: no time for the take there.
+		short[#short + 1] = ran_behind({ guard_action = a[1], guards_before_action = 2 },
+			{ { 30, "guard" }, { 47, "guard" }, { 73, "guard" } }, shift, 3)
+		-- Eight free Ticks: it acts, and the next guard is the first again.
+		long[#long + 1] = ran_behind({ guard_action = a[1], guards_before_action = 2 },
+			{ { 30, "guard" }, { 47, "guard" }, { 80, "guard" }, { 113, "guard" } }, shift, 3)
+		-- The same, but the take has only walked when the next attack comes.
+		idle[#idle + 1] = ran_behind({ guard_action = a[1], guards_before_action = 2 },
+			{ { 30, "guard" }, { 47, "guard" }, { 80, "guard" }, { 113, "guard" } }, shift, 30)
+	end
+	T.print("     隙間 1 Tick: " .. table.concat(short, " / "))
+	local after_third = 0
+	for _, v in ipairs(short) do if v:find("3$") then after_third = after_third + 1 end end
+	eq(a[2] .. "、隙間 1 Tick、ずれ 4 通り: 3 発目の後に流れる", after_third, 4)
+	eq("  隙間 8 Tick、技を出した: 2 発目の後に流れ、次は 1 から", table.concat(long, " / "), "2 4 / 2 4 / 2 4 / 2 4")
+	eq("  隙間 8 Tick、歩いただけ: 3 発目の後も流れる", table.concat(idle, " / "), "2 3 4 / 2 3 4 / 2 3 4 / 2 3 4")
+end
+do
+	-- Waiting out a Random Start Wait, the take has not gone out either.
+	local real = math.random
+	math.random = function(a, b) if a == nil then return 0 end return b or a end   -- the longest wait
+	local out = {}
+	for shift = 0, 3 do
+		out[#out + 1] = ran_behind({ guard_action = 9, guards_before_action = 2, random_start_wait = 40 },
+			{ { 30, "guard" }, { 63, "guard" }, { 96, "guard" } }, shift, 3)
+	end
+	math.random = real
+	eq("カウンター・録画を再生、待ちの間に 3 発目: 3 発目の後に流れる", table.concat(out, " / "), "3 / 3 / 3 / 3")
+end
+do
+	-- The AG of an AG Recording went out on the guard itself: that used the count.
+	local got = {}
+	for shift = 0, 3 do
+		fresh({ guard_action = 10, pb_type_rec = 2, guards_before_action = 2 },
+			{ { 30, "guard" }, { 47, "guard" }, { 73, "guard" } }, shift)
+		local out, was = {}, false
+		while now < 73 + 40 do
+			T.step()
+			local q = player_objects[2].pending_input_sequence
+			local ag = q ~= nil and q.pb_tick ~= nil
+			if ag and not was then
+				local k = 0
+				for i, c in ipairs(list) do if now >= c[1] then k = i end end
+				out[#out + 1] = k
+			end
+			was = ag
+		end
+		got[#got + 1] = table.concat(out, " ")
+	end
+	eq("AGの後に録画を再生は、AGを出した時点で使う (3 発目では出さない)", table.concat(got, " / "), "2 / 2 / 2 / 2")
+	-- A take of one frame has run out, so it went.
+	store.write("Morrigan/slot_1.mis", "# one frame\n\n< # Player 1\n.\n\n/ # Player 2\n1.\n\n>\n")
+	local out, frames = {}, {}
+	for shift = 0, 3 do
+		out[#out + 1], frames[#frames + 1] = ran_behind({ guard_action = 9, guards_before_action = 2 },
+			{ { 30, "guard" }, { 47, "guard" }, { 80, "guard" }, { 113, "guard" } }, shift, 30)
+	end
+	T.print("     1 フレームの録画: " .. table.concat(out, " / ") .. "  流れた回数 " .. table.concat(frames, " "))
+	eq("1 フレームだけの録画も、流れ切れば使う", table.concat(out, " / "), "2 4 / 2 4 / 2 4 / 2 4")
+end
+store.write("Morrigan/slot_1.mis", kept)
 
 print(fails == 0 and "\n全て通った" or ("\n" .. fails .. " 件 NG"))
 os.exit(fails == 0 and 0 or 1)

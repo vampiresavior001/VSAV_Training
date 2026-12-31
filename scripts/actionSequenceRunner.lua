@@ -965,12 +965,18 @@ function M.compile(seq, mis)
 		-- dash to cancel"), and holding it through the gap is what makes the
 		-- game's one-frame cancel window unmissable.
 		--
-		-- Only when a next step exists. A cancel with nothing after it has no
-		-- button to press - holding back into nothing would just walk the
-		-- dummy backwards.
+		-- This rev is only for a step with a next step behind it: it is held until that
+		-- next input, which may be long after the dash.
 		local _rev = nil
 		if seq.steps[i + 1] ~= nil and seq_dash_cancel_reverse ~= nil then
 			_rev = seq_dash_cancel_reverse[motion]
+		end
+		-- A CANCEL WITH NOTHING AFTER IT AND NO BUTTON still has to stop the dash: the
+		-- reverse is held until the dash is over and not a Tick longer, as under
+		-- Specified (M.park_rev), so it never walks the dummy backwards.
+		local _rev_alone = nil
+		if seq.steps[i + 1] == nil and button == "none" and seq_dash_cancel_reverse ~= nil then
+			_rev_alone = seq_dash_cancel_reverse[motion]
 		end
 
 		local wait = tonumber(step.wait) or 0
@@ -1085,12 +1091,13 @@ function M.compile(seq, mis)
 			-- NOT ON A DASH CANCEL STEP. Its own auto-held reverse (rev below)
 			-- is the holding that matters; the Hold row would keep the dash's
 			-- own forward down instead, which releases the cancel.
-			hold = (step.hold and _rev == nil) and hold_lever(inputs) or nil,
+			hold = (step.hold and _rev == nil and _rev_alone == nil) and hold_lever(inputs) or nil,
 			-- THE REVERSE DIRECTION THIS STEP HOLDS AFTER ITS TAPS, UNTIL THE
 			-- NEXT STEP'S BUTTON. A direction NAME, not bits - which way the
 			-- dummy is facing is only known at the tick it is written, the same
 			-- reason hold_lever above returns names.
 			rev = _rev,
+			rev_alone = _rev_alone,
 		}
 	end
 
@@ -1262,6 +1269,7 @@ local arm_hold_btn_ticks = nil
 -- nothing held.
 local rev = nil        -- { lever = <direction name>, at = <tick to start> }
 local arm_rev = nil    -- step one's reverse, waiting for its record to end
+local arm_rev_alone = false -- and no button follows it (a sequence of that one step)
 
 -- THE WHOLE SCHEDULE, KEPT SO THE LOOP CAN PUT IT BACK.
 --
@@ -1345,7 +1353,7 @@ function M.arm_rev_due(now)
 	if arm_rev == nil then return nil end
 	local _l = arm_rev
 	arm_rev = nil
-	M.park_rev(_l, now)
+	M.park_rev(_l, now, arm_rev_alone and "sequence" or nil)
 	return _l
 end
 
@@ -1561,7 +1569,8 @@ function M.arm(which)
 	arm_hold = sched[1].hold
 	arm_hold_btn = sched[1].hold_btn
 	arm_hold_btn_ticks = sched[1].hold_btn_ticks
-	arm_rev = sched[1].rev
+	arm_rev = sched[1].rev or sched[1].rev_alone
+	arm_rev_alone = sched[1].rev == nil and sched[1].rev_alone ~= nil
 	loop_sched = sched
 	loop_which = which
 	loop_build = nil
@@ -1670,8 +1679,9 @@ local function start_steps(src, o)
 		a.lead = lead_ticks(seq)
 		-- With no button the delay moves the last tap, as on the arm.
 		a.start_wait = adj + (o.wait or 0) + delay
-		-- And a reverse has no button to be let go by (M.park_rev).
-		a.rev_alone = o.rev
+		-- And a reverse has no button to be let go by (M.park_rev). A sequence's
+		-- own, on its last step, is kept.
+		a.rev_alone = o.rev or a.rev_alone
 		return { a }
 	end
 	local mseq = {}
@@ -1894,6 +1904,17 @@ function M.last_awaited(cmd)
 	end
 	return false
 end
+-- A DP THE GAME HAS HALF COUNTED - Forward, Down (the last Forward of an answer a second hit broke
+-- off, then the Pose's Down) - is finished by the Down-Forward of a 236 after it, and the button
+-- brings the DP. Only its wait ending takes it out of the way. Not for 421 behind Back: a guard's
+-- Back and the Pose's Down count that often, and waiting on it would hold up 214.
+function M.dp_in_the_way(cmd)
+	if cmd:sub(2, 2) ~= "6" then return false end       -- only a Down-Forward finishes it
+	for b = BLOCK1, BLOCK12, 8 do
+		if counts[b] == "24" and not begins(counts[b], cmd) then return true end
+	end
+	return false
+end
 -- How long a motion is for the arm: two more, where its second direction may have to wait.
 function M.length(list)
 	return #list + (M.counted(list) and 2 or 0)
@@ -1914,17 +1935,38 @@ function M.loses(cmd, from, each)
 	end
 	return false
 end
+-- A DP THE GAME HAS HALF COUNTED takes a 236 handed over now: behind the Forward the input
+-- before ended on, its Down is the DP's second direction and the Down-Forward its third (in game:
+-- Soul Fist laps came out as Shadow Blade, Chaos Flare laps as Demon Cradle). Only the end of that
+-- wait takes it out of the way, so nothing goes in ahead until then, a Tick an entry - not Down,
+-- which is what it takes. Answers how many. "2", Forward counted, would take the first direction;
+-- "24" the second, two Ticks on. On the ground only: in the air the press's Tick is the height.
+-- Not where the 623 is the guard cancel alone (seq_has_dp): finished outside guard it gives nothing,
+-- and waiting held Jedah's Dio Sega back 10 to 15 Ticks (in game).
+local function dp_wait(list, i)
+	local motion = spell(i == 0 and list or { unpack(list, i + 1) })
+	if motion == nil or motion:sub(1, 2) ~= "46" or memory.readbyte(P2_BASE + 0x38) ~= 0 then return 0 end
+	if seq_has_dp ~= nil and not seq_has_dp(memory.readbyte(P2_BASE + 0x382)) then return 0 end
+	local wait = 0
+	for b = BLOCK1, BLOCK12, 8 do
+		local at = counts[b] == "2" and 0 or counts[b] == "24" and 2
+		if at and memory.readbyte(b) == 2 then wait = math.max(wait, memory.readbyte(b + 4) - 1 - i - at) end
+	end
+	return wait
+end
 -- A LATER STEP OR A LAP, WHOSE COMMAND THE GAME HAS COUNTED THE BEGINNING OF. It is handed over
 -- at one go, two Ticks an entry: the first direction stays in until the next is not lost, or the
 -- nothing in front of a 22 does. Not for a step aimed at a touchdown: that one is placed to the
 -- Tick (sooner, below), unless its deadline lets it out.
 --   22, `from` its first Down: that one is not read on the Tick the wait ends, and behind two Downs
 -- of the answer before no other is until then.
-local function in_time(list)
+--   may_wait: a step whose Tick no hit gives waits for a half counted DP too (dp_wait).
+local function in_time(list, may_wait)
 	local i = #list[1] == 0 and 1 or 0
 	local taps = is_taps(list)
 	local cmd = M.counted(taps and list or { unpack(list, i + 1) })
 	local charge = #list == i + 2 and #list[i + 1] == 1 and list[i + 1][1] == "back" and #list[i + 2] > 0
+	local wait = may_wait and dp_wait(list, i) or 0
 	local function lost(n)
 		if charge then return waits(0x0604, i + 2 + 2 * n) end
 		if cmd == nil then return false end
@@ -1932,14 +1974,16 @@ local function in_time(list)
 			local what, left = memory.readword(BLOCK1), memory.readbyte(BLOCK1 + 4)
 			return what == 0x0202 and left == i + n + 1 or what == 0x0204 and left > i + n
 		end
-		return M.loses(cmd, i + 2 + 2 * n, 2)
+		return M.loses(cmd, wait + i + 2 + 2 * n, 2)
 	end
 	local n = 0
 	while n < 7 and lost(n) do n = n + 1 end
-	if n == 0 or n == 7 then return list, 0 end
+	if n == 7 then n = 0 end
+	if n == 0 and wait == 0 then return list, 0 end
 	local out = { unpack(list) }
 	for _ = 1, n do table.insert(out, taps and 1 or i + 1, taps and {} or list[i + 1]) end
-	return out, taps and n or 2 * n
+	for _ = 1, wait do table.insert(out, i + 1, {}) end
+	return out, (taps and n or 2 * n) + wait
 end
 local function second_in_time(step)
 	if not runs_out(4) then return end
@@ -2479,6 +2523,174 @@ function M.dash_recognizer(list)
 	return nil
 end
 
+-- A SPECIAL THAT LANDS INTO A RECOVERY OF ITS OWN ($06 0x0E / 0x10 / 0x12 on the floor, $05 0:
+-- Felicia's Rolling Buckler 13 Ticks, Morrigan's Shadow Blade 3) takes no press before it ends.
+local function in_special()
+	local a = memory.readbyte(P2_BASE + 0x06)
+	return a == 0x0E or a == 0x10 or a == 0x12
+end
+
+-- In such a recovery: the Ticks left of its animation (999 where they can't be read: a chain with
+-- a jump in it); nil outside one.
+function M.landing_recovery()
+	if memory.readbyte(P2_BASE + 0x05) ~= 0 or memory.readbyte(P2_BASE + 0x38) ~= 0
+	   or not in_special() then return nil end
+	return M.anim_ticks_left() or 999
+end
+
+-- AN INPUT AIMED AT A TOUCHDOWN THAT RUNS INTO THAT RECOVERY. For guardCancel's walker, on a
+-- record with seq_land_lead (the Ticks of its run-up). The last entry used to be pressed on the
+-- touchdown, and was lost (a lap of Rolling Buckler then read as Cat Spike). Now it waits until
+-- the floor shows which it is, and behind a recovery:
+--   a command: its last direction goes in during the last Ticks - the game waits 14 to 19 Ticks
+--     for the button from there - and the button on the first free Tick. Where the run-up that
+--     went in before the touchdown has run out by then, the motion is entered again.
+--   a dash: its second tap waits for free. Where the recogniser would run out first, the motion
+--     is entered again in time - behind a tap that uses the old one up, no dash coming of it here.
+--   anything else waits for free.
+-- Where the recovery's length can't be read, what runs out is entered again as it does.
+-- Whatever held the press back, the air or a recovery, what went in is looked at once more on
+-- the Tick the dummy is down and free: a hit stop in the air can outlast a command's wait, and a
+-- dash's always (a dash aimed at a touchdown came out before, and not after being held).
+-- Answers nil: go on; "wait" and the levers to keep in (nil: leave the input alone); "drop": the
+-- dummy was hit while waiting; or the levers of the last entry, to go in alone.
+M.LAND_FEED = 8                        -- Ticks before free from which a last direction may go in
+
+-- The command of an entry list as the game counts it (a leading nothing aside).
+local function held_command(list) return spell({ unpack(list, #list[1] == 0 and 2 or 1) }) end
+
+-- THE BLOCKS A RUN-UP STANDS IN AS IT STARTS TO BE HELD BACK: all but its last direction
+-- counted, or complete and waiting for the button. Two of the same motion (a punch and a kick)
+-- wait for times of their own, and which of them is the wanted one is not known: the run-up is
+-- good only while every one of them is.
+local function keep_blocks(q)
+	if q.land_blocks ~= nil then return end
+	local cmd, out = held_command(q.land_seq or q.sequence), {}
+	for b = BLOCK1, (cmd ~= nil and cmd ~= M.TAPS) and BLOCK12 or 0, 8 do
+		local had = counts[b]
+		if begins(had, cmd) and (#had == #cmd - 1 or (#had == #cmd and memory.readbyte(b) == 4)) then
+			out[#out + 1] = b
+		end
+	end
+	q.land_blocks = out
+end
+
+function M.landing_hold(q)
+	local i, n = q.current_frame or 1, #q.sequence
+	if q.seq_land_lead == nil or i > n then return nil end
+	-- While it waits, the direction before the last stays in, not the Pose's: the Pose could
+	-- finish the command by itself (Forward for a 236), or let a charge go. (A dash's: neutral.)
+	local held
+	if n > 1 then
+		held = {}
+		for _, v in ipairs(q.sequence[n - 1]) do if OPENS_BIT[v] then held[#held + 1] = v end end
+	end
+	local left = M.landing_recovery()
+	if left == nil then
+		if q.land_held and memory.readbyte(P2_BASE + 0x05) ~= 0 then return "drop" end
+		if i < n or (q.tick_held or 0) > 0 then return nil end
+		-- A special still in the air: whether it lands into a recovery shows on the floor, and
+		-- a press before that is lost in one (Hell Cat's was). Once held, it stays so until
+		-- the floor, out of the special's state or not.
+		if memory.readbyte(P2_BASE + 0x38) ~= 0 and (q.land_held or in_special()) then
+			q.land_held = true
+			keep_blocks(q)
+			return "wait", held
+		end
+		if not q.land_held or q.land_free then return nil end
+		q.land_free = true                   -- down and free: the one look
+	else
+		if i < n or (q.tick_held or 0) > 0 then return nil end   -- the run-up goes in as it is
+		q.land_held = true
+		if left >= 999 then q.land_unknown = true end
+	end
+	keep_blocks(q)
+	local levers, button = {}, false
+	for _, v in ipairs(q.sequence[n]) do
+		if OPENS_BIT[v] then levers[#levers + 1] = v else button = true end
+	end
+	if q.land_fed then
+		if left == nil then return nil end
+		return levers
+	end
+	-- The run-up as it was queued; an entry again is made from it, not from the last one.
+	local orig = q.land_seq or q.sequence
+	-- Ticks before the press can go in (0: now), and whether that count is a real one.
+	local ahead, unknown = left or 0, false
+	if left == nil then unknown = q.land_unknown == true
+	elseif left >= 999 then unknown = true end
+	local dash = M.dash_recognizer(orig)
+	local again, spend = false, false
+	if dash ~= nil then
+		local state, timer = memory.readbyte(dash), memory.readbyte(dash + 4)
+		-- To take the second tap: on its last step, 2 or more to go on the Tick it goes in.
+		if state ~= 4 or timer - (unknown and 0 or ahead) < 2 then
+			-- (One that ends on this Tick is over by the new run-up's first tap.)
+			if state == 0 or timer <= 1 then again = unknown or ahead <= q.seq_land_lead + 1
+			elseif not unknown and ahead <= q.seq_land_lead + 4 then again, spend = true, true end
+		end
+	else
+		local cmd = spell({ unpack(orig, #orig[1] == 0 and 2 or 1) })
+		-- (22 ends in its button alone.)
+		if cmd ~= nil and button and (#levers > 0 or cmd == M.TAPS)
+		   and (unknown or ahead <= math.max(M.LAND_FEED, q.seq_land_lead + 1)) then
+			again = true
+			if cmd == M.TAPS then
+				-- Both Downs counted (block 1 reads 0204) and the wait good until the press. Where it
+				-- ends before that, nothing counts on it until it has: waited out, then entered again.
+				local both = memory.readword(BLOCK1) == 0x0204
+				again = not (both and memory.readbyte(BLOCK1 + 4) >= (unknown and 2 or ahead + 2))
+				if again and both then
+					q.land_again = nil
+					if left == nil then q.land_free = nil end
+					return "wait", held
+				end
+			else
+				-- Every block kept: still waiting for the last direction when that goes in, or
+				-- complete and good until the press. (A Pose may hold the last direction.) One whose
+				-- wait for the button ends before that is let out first: nothing counts on it until
+				-- then.
+				local need = unknown and 2 or math.max(ahead - M.LAND_FEED, 0) + 2
+				local good, done = #q.land_blocks > 0, false
+				for _, b in ipairs(q.land_blocks) do
+					local had, t = counts[b], memory.readbyte(b + 4)
+					if begins(had, cmd) and #had == #cmd and memory.readbyte(b) == 4 then
+						if t < ahead + 2 then good, done = false, true end
+					elseif not (begins(had, cmd) and #had == #cmd - 1 and t >= need) then
+						good = false
+					end
+				end
+				again = not good
+				if again and done then
+					q.land_again = nil           -- (and it goes in again once that is over)
+					if left == nil then q.land_free = nil end
+					return "wait", held
+				end
+			end
+		end
+	end
+	-- Once where the end is known; while it is not, whenever what went in has run out (an entry
+	-- again made then does not use up the one for when it can be read).
+	if again and (unknown or not q.land_again) then
+		if not unknown then q.land_again = true end
+		q.land_seq = orig
+		local list = orig
+		if spend then list = { levers, {}, unpack(orig) } end
+		q.sequence = in_time(list)
+		q.current_frame, q.tick_held, q.entry_ticks = 1, 0, 0
+		q.land_blocks = nil
+		-- A neutral in front of the new run-up: its own leading nothing, where it has one.
+		if #q.sequence[1] == 0 then return nil end
+		return "wait", {}
+	end
+	if left == nil then return nil end
+	if dash == nil and button and #levers > 0 and ahead <= M.LAND_FEED then
+		q.land_fed = true
+		return levers
+	end
+	return "wait", held
+end
+
 local function landing_ready(step)
 	local _air = memory.readbyte(P2_BASE + 0x38) ~= 0
 	if _air then
@@ -2848,7 +3060,7 @@ local function service_body(defender)
 	if early ~= nil then
 		entries, later = early, early_by
 	elseif step.start_free == nil and step.after_air == nil and (step.timing ~= TIMING_LANDING or deadline) then
-		entries, later = in_time(entries)
+		entries, later = in_time(entries, not CONNECT_TIMED[step.timing])
 	end
 	log_wait(step, ((now - anchor) % 256) + (step.lead or 0) + later)
 
@@ -2883,6 +3095,10 @@ local function service_body(defender)
 		-- which segments are living on one.
 		q.seq_land = (step.timing == TIMING_LANDING
 		               and (step.lead or 0) > 0) or nil
+		-- Every step aimed at a touchdown, with the Ticks of its run-up: the walker holds it
+		-- through a special's landing recovery (landing_hold).
+		q.seq_land_lead = step.timing == TIMING_LANDING
+		                  and (step.lead or 0) + (early ~= nil and early_by or 0) or nil
 		-- Rides on the record so the walker picks it up when it runs off the
 		-- end of this segment - that is the tick the holding has to start, and
 		-- the walker is the only thing that knows it has arrived.

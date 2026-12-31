@@ -489,7 +489,12 @@ eq("記録のガード行動 4 つが starting を見る",
 	count(gsrc, "if not globals.macroLua.playing and not globals.macroLua.starting then"), 4)
 eq("Character Specific は 2 つとも依頼時に抽選", count(gsrc, "GA.csp_wait = GA.rsw_draw()"), 2)
 eq("アームの前で rsw_defer", gsrc:find("and GA.rsw_defer() then", 1, true) ~= nil, true)
-eq("tick walker の門は owns", gsrc:find("or not actionSequenceRunnerModule.owns(globals.dummy.guard_action) then\n\t\t\t\tbreak", 1, true) ~= nil, true)
+do
+	-- Bounded by the gate and the service call behind it: the branch drops a held record first.
+	local g = gsrc:find("or not actionSequenceRunnerModule.owns(globals.dummy.guard_action) then", 1, true)
+	local e = g and gsrc:find("actionSequenceRunnerModule.service(_d0)", g, true)
+	eq("tick walker の門は owns", e ~= nil and gsrc:sub(g, e):find("\n\t\t\t\tbreak\n\t\t\tend", 1, true) ~= nil, true)
+end
 eq("guard_action ~= 'sequence' の門が残っていない",
 	count(gsrc, "guard_action ~= 'sequence'"), 0)
 local menu = slurp("menu.lua")

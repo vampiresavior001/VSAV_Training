@@ -22,6 +22,53 @@ See each release for details. Features are listed by their current menu names.
 
 ---
 
+## v11.7.47
+
+**Affected:** players who have the dummy respond (loop laps and later steps can come out up to about 18 Ticks later; Action Steps whose last row is a Dash Cancel now give a short dash)  
+**Settings change:** none
+
+Fixes responses and loop laps that came out as another move or not at all, and a recorded response using up the `Guards Before Action` count before the dummy had done anything.
+
+### Change: a Dash Cancel (no button) on the last row now gives a short dash
+
+- A `Forward Dash Cancel` or `Back Dash Cancel` without a button on the last row of Action Steps did not enter the opposite direction and came out as a full dash. As with the Specified input, the opposite direction is now held until the dash ends
+- Verified in-game (automated inputs): Sasquatch's 36-Tick dash becomes 20 Ticks forward and 18 Ticks back
+
+### Fix: a `236` response or loop lap could turn into the `623` move
+
+- The game can still be counting the forward that ended the previous input as the first direction of `623`. A down and down-forward right after it completed `623`: `Soul Fist` came out as `Shadow Blade`, and `Ground Chaos Flare` as `Demon Cradle`. The tool now waits, entering nothing, while that forward is counted, so that lap or step comes out later (by up to about 18 Ticks). This applies to loop laps and to later steps; steps timed by a hit (cancels, chains and so on) are unchanged
+- With two guards in a row, a second contact on the Tick the response's button goes in could also turn the next `236` into the `623` move. The tool now delays the down-forward of the `236` while `623` is being counted
+- Verified in-game (automated inputs): looping Morrigan's `Soul Fist`, 22 of 71 specials came out as `Shadow Blade` before; looping Demitri's `Ground Chaos Flare`, 8 of 24 came out as `Demon Cradle`. Neither happens now (0 of 61 and 0 of 16). A lap on which the game does not fire the projectile gives a normal. With Felicia and `Pose` on `Forward`, 45 of 54 `Rolling Buckler` steps after `LK` came out as `Cat Spike` before; none do now. After repeated guards, 3 of 180 `236` responses came out as the `623` move before, 1 of 180 now
+
+### Fix: the response after Chaos Flare sometimes did not come out
+
+- During the long reaction a new lever press shortens the remaining stun. The tool re-entered the response after the stun had shortened, so the first direction could shorten it and the down could be missed. The prepared command now carries on instead
+- Verified in-game (automated inputs): 70 of 324 runs across 9 situations failed or gave another move before; all came out now
+
+### Fix: repeating a move that keeps recovering after it lands could lose the input
+
+- For specials whose own recovery continues after landing (20 moves, such as the light `Rolling Buckler`), the input timed to the landing went into the recovery and was lost. The last input is now held until the recovery ends. This also fixes a looped Felicia `Rolling Buckler` coming out as `Cat Spike` the second time (with `Pose` on `Forward`, the walk's forward stays, so the first response and some loop laps can still give `Cat Spike`, as the game itself does)
+- Verified in-game (automated inputs)
+
+### Fix: Q-Bee's wake-up dash in Action Steps sometimes did not come out
+
+- Q-Bee has no reversal Tick on wake-up, and the second press of a dash without a button went in 1 Tick early. `Reversal - Action Steps` and `Reversal - Action Patterns` are now handled like the Specified input
+- Verified in-game (automated inputs)
+
+### Fix: Felicia's `22+KK` under `Char. Specific` did not end
+
+- `22+KK` continues only while its first kick is held. `Char. Specific` writes the move into memory, so nothing held matched and it never ended, with the meter still rising
+- Verified in-game (automated inputs): it ends after 18 Ticks, as when entered by hand
+
+### Fix: a recorded response could use up the `Guards Before Action` count before the dummy did anything
+
+- When the playback of `Reversal - Recording` or `Counter Attack - Recording` was cut off by the next attack before the dummy acted, the count still started over. It now starts over only when the playback reaches an attack, a jump, a dash or the like, or runs to the end
+- Verified in-game (automated inputs)
+
+### Manual
+
+- Added that jumps and direction-only inputs with `Button` set to `None` are delayed by `Button Wait` and `Random Delay`, and that repeating a move with recovery after landing waits for that recovery to end
+
 ## v11.7.46
 
 **Affected:** players who have the dummy respond with special moves or dashes  

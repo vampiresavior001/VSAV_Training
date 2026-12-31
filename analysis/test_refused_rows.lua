@@ -102,6 +102,7 @@ end
 -- ---------------------------------------------------------------------------
 print("[2] ゲームへの書き込み (guardCancel.lua の本物)")
 local src = slurp("guardCancel.lua")
+guard_action_input = {}     -- poke_special leaves the buttons to tell the game here
 local marks = {}
 local poke, retry
 do

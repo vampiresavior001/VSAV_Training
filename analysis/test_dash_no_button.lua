@@ -195,6 +195,57 @@ do
 	end end
 	eq("カウンター・入力指定も", table.concat(t, " "), "f+0 b+0 f+0 b+0")
 end
+-- THE SAME DASHES AS ACTION STEPS (the first step of a list). Q-Bee's wake-up has no Tick the
+-- game takes the second tap on before she can act, and it went in one Tick early (v11.7.46).
+for which = GUARD, QBEE do for _, m in ipairs({ { "dash.f", "前ダッシュ", "f+0" }, { "dash.b", "後ろダッシュ", "b+0" },
+	{ "dashc.f", "前ダッシュキャンセル", "f+0" }, { "dashc.b", "後ろダッシュキャンセル", "b+0" } }) do
+	local t = {}
+	for i, w in ipairs(WAITS) do for shift = i % 2, 3, 2 do
+		local who = tostring(SCENES[which][4] or 0x05)
+		play(which, with(w, { guard_action = 11,
+			action_sequences = { reversal = { [who] = { version = 1, steps = { { action = m[1] } } } } } }), shift)
+		t[#t + 1] = came()
+	end end
+	eq("アクションステップ、" .. SCENES[which][1] .. "、" .. m[2], same(t), m[3])
+end end
+-- Q-Bee after a guard and a hit too, and the step behind her wake-up dash: it stands where it does
+-- behind the same dash after a guard.
+do
+	local function lp()                          -- the first Weak Punch from the dash on
+		local d = dashes[1]
+		if d == nil then return "-" end
+		for n = d.at, now do if log[n] ~= nil and log[n].btn % 2 == 1 then return "dash+" .. n - d.at end end
+		return "no LP"
+	end
+	local function list(steps) return { guard_action = 11, gc_delay = -1, action_sequences = { reversal = { ["12"] = { version = 1, steps = steps } } } } end
+	SCENES[GUARD][4], SCENES[HIT][4] = 0x0C, 0x0C
+	for _, which in ipairs({ GUARD, HIT }) do for _, m in ipairs({ { "dash.f", "f+0" }, { "dash.b", "b+0" } }) do
+		local t = {}
+		for shift = 0, 3 do play(which, list({ { action = m[1] } }), shift) ; t[#t + 1] = came() end
+		eq("Q-Bee、" .. SCENES[which][1] .. "、アクションステップ " .. m[1], same(t), m[2])
+	end end
+	for _, wait in ipairs({ -1, 3 }) do
+		local got = {}
+		for _, which in ipairs({ GUARD, QBEE }) do
+			local t = {}
+			for shift = 0, 3 do
+				play(which, list({ { action = "dash.f" }, { action = "atk", lever = "none", button = "LP", wait = wait } }), shift, 90)
+				t[#t + 1] = came() .. " " .. lp()
+			end
+			got[#got + 1] = same(t)
+		end
+		eq("Q-Bee の起き上がり、ダッシュの次の行動 (Wait " .. wait .. ") はガードの後と同じ位置", got[2], got[1])
+	end
+	SCENES[GUARD][4], SCENES[HIT][4] = nil, nil
+	-- Action Patterns run through the same guard action.
+	local t = {}
+	for shift = 0, 3 do
+		play(QBEE, { guard_action = 0xC, action_patterns = { reversal = { ["12"] = { items = {
+			{ use = true, name = "d", steps = { { action = "dash.f" } } } } } } } }, shift)
+		t[#t + 1] = came()
+	end
+	eq("アクションパターン、Q-Bee の起き上がり、前ダッシュ", same(t), "f+0")
+end
 
 -- ---------------------------------------------------------------------------
 T.print("[2] ボタンなしのダッシュキャンセル: ダッシュの後、終わるまで逆方向を入れる")
@@ -211,6 +262,33 @@ end end
 do
 	play(GUARD, { counter_attack_stick = FWD, gc_delay = -1 }, 0)
 	eq("キャンセルでないダッシュには、逆方向を入れない", lean(), "-/0/0")
+end
+
+-- THE SAME CANCEL AS THE LAST ACTION STEP. It stayed a plain dash: the reverse was
+-- compiled only where a step followed (v11.7.47). A list's cancel takes the reverse from
+-- Tick 4 of the dash, one later than Specified, with or without a step behind it; in the
+-- game the dash ends on the same Tick either way (measured, Sasquatch).
+local function list_for(which, steps)
+	return { reversal = { [tostring(SCENES[which][4] or 0x05)] = { version = 1, steps = steps } } }
+end
+for which = GUARD, QBEE do for _, m in ipairs({ { "dashc.f", "前ダッシュキャンセル", "f+0" }, { "dashc.b", "後ろダッシュキャンセル", "b+0" } }) do
+	local t, r = {}, {}
+	for i, w in ipairs(WAITS) do for shift = i % 2, 3, 2 do
+		play(which, with(w, { guard_action = 11, action_sequences = list_for(which, { { action = m[1] } }) }), shift)
+		t[#t + 1] = came()
+		r[#r + 1] = lean()
+	end end
+	eq("アクションステップの最後の行、" .. SCENES[which][1] .. "、" .. m[2], same(t), m[3])
+	eq("  逆方向の始まり / 途切れ / ダッシュの後まで残った Tick", same(r), "4/0/0")
+end end
+do
+	local t = {}
+	for shift = 0, 3 do
+		play(GUARD, { guard_action = 11, gc_delay = -1, action_sequences = list_for(GUARD,
+			{ { action = "atk", lever = "none", button = "LP", wait = -1 }, { action = "dashc.f" } }) }, shift, 90)
+		t[#t + 1] = lean()
+	end
+	eq("2 行目 (最後の行) のダッシュキャンセルにも逆方向が入る", same(t), "4/0/0")
 end
 
 -- ---------------------------------------------------------------------------
@@ -232,6 +310,21 @@ for _, m in ipairs({ { FWD, "前ダッシュ", "f", "-/0/0" }, { BACK, "後ろ�
 	end
 	eq("開始前のランダム待ち 9、" .. m[2], same(t) .. " " .. same(r), m[3] .. "+9 " .. m[4])
 	eq("反撃をループ、" .. m[2] .. "、2～4 周目", same(laps), m[3] .. "+3 " .. m[4])
+end
+
+for _, m in ipairs({ { "dashc.f", "前ダッシュキャンセル", "f" }, { "dashc.b", "後ろダッシュキャンセル", "b" } }) do
+	local t, r, laps = {}, {}, {}
+	for _, w in ipairs(WAITS) do
+		play(HIT, with(w, { guard_action = 11, random_start_wait = 9, action_sequences = list_for(HIT, { { action = m[1] } }) }), 1, DASH + 45)
+		t[#t + 1] = came()
+		r[#r + 1] = lean()
+		play(GUARD, with(w, { guard_action = 11, action_steps_loop = true, action_sequences = list_for(GUARD, { { action = m[1] } }) }), 1, 4 * (DASH + 12))
+		local l = {}
+		for i = 2, 4 do l[#l + 1] = dashes[i] == nil and "-" or dashes[i].way .. " " .. lean(i) end
+		laps[#laps + 1] = same(l)
+	end
+	eq("開始前のランダム待ち 9、アクションステップの " .. m[2], same(t) .. " " .. same(r), m[3] .. "+9 4/0/0")
+	eq("ループ、アクションステップの " .. m[2] .. "、2～4 周目", same(laps), m[3] .. " 4/0/0")
 end
 
 -- ---------------------------------------------------------------------------

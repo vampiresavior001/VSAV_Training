@@ -497,16 +497,23 @@ do
 	eq("master: その判定がある (Wizard の分岐の直前)", a ~= nil and b ~= nil and a < b, true)
 	eq("  止めたフレームは再生のキーを送らず、ダミーの設定の処理へ",
 	   ms:find("\telseif globals.macroLua.playing == true and not globals.rec_counter_cut then\n", 1, true) ~= nil, true)
+	eq("  再生を動かしたフレームは、次のフレームに分かるようにする",
+	   ms:find("\telseif globals.macroLua.playing == true.-\n\t\tglobals.rec_counter_drove = true\n\telse\n") ~= nil, true)
 	-- The master's own lines, run over the real macro.lua. A frame is $05 and $06
 	-- of P2 as it reads them, "*" where the guard action then starts the take;
 	-- back comes R for every frame the take drives P2, F for its first one.
 	local rule = assert(loadstring(ms:sub(a or 1, b or 1)))
+	-- Guards Before Action is told of each frame of a take that has gone by (guardCancel.lua;
+	-- what it makes of that is in test_guards_before_action.lua).
+	local heard = {}
+	gc_guards = { recording_ran = function(still) heard[#heard + 1] = still and "T" or "F" end }
 	local wait_ticks = 0
 	package.loaded["./scripts/randomStartWait"] = { roll = function() return wait_ticks end }
 	local function play(frames, action, wait)
 		fresh()
 		files[FAKE .. "Felicia/slot_1.mis"] = "# vsavj test\n# p2facing 0\n\n< # Player 1\nW40\n\n/ # Player 2\n4.W39\n\n>\n"
 		globals.dummy.guard_action, wait_ticks, globals.hotkeys_armed = action or "recording on reversal", wait or 0, true
+		globals.rec_counter_drove = nil
 		local out = {}
 		for st, sub, start in frames:gmatch("(%x%x)(%x%x)(%*?)") do
 			frame_no = frame_no + 1
@@ -514,6 +521,8 @@ do
 			ram[0xFF8081] = ((ram[0xFF8081] or 0) + 1) % 256
 			local m = api()
 			rule()
+			-- as the drive branch behind it marks the frame it ran
+			if m.playing == true and not globals.rec_counter_cut then globals.rec_counter_drove = true end
 			out[#out + 1] = (m.playing ~= true or globals.rec_counter_cut) and "-"
 				or m.get_keytable()["P2 Weak Kick"] and "F" or "R"
 			-- as guardCancel.lua asks: playcontrol() toggles
@@ -524,7 +533,9 @@ do
 	end
 	for _, action in ipairs({ "recording on reversal", "recording on counter", "recording on pushblock" }) do
 		print("  " .. action)
+		heard = {}
 		eq("    再生中に攻撃を受けたら止まり、明けたら最初から", play("0204* 0000 0006 0200 0200 0202 0204* 0000 0006", action), "-FR----FR")
+		eq("    Guards Before Action に、硬直に捕まらずに進んだフレームだけ伝える", table.concat(heard), "TT")
 		eq("    0 の Tick をどのフレームも見ない隙間", play("0202 0204* 0200 0200 0202 0204* 0000 0006", action), "------FR")
 		eq("    もう次の硬直にいるフレームで決まった開始", play("0202 0200* 0200 0202 0204* 0000 0006", action), "-----FR")
 		eq("    Random Start Wait の間に次の攻撃", play("0204* 0000 0200 0200 0202 0202 0202 0202 0000 0000", action, 4), "----------")

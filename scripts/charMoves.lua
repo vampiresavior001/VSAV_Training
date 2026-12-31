@@ -335,7 +335,9 @@ function get_moves_Felicia()
     -- 18 = Delta Kick (Previously could have been Sand Scratch ???)
     return {
         {value = 0x00, name = "Taunt",              conditions = {}, isReversalMove = true , noES = true },
-        {value = 0x02, name = "22+KK",              conditions = {}, isReversalMove = true , noES = true },
+        -- Goes on while the kicks it was started with are held, and written it is started with none:
+        -- start_buttons is what it is told instead (guardCancel.lua).
+        {value = 0x02, name = "22+KK",              conditions = {}, isReversalMove = true , noES = true, start_buttons = 0x30 },
         {value = 0x04, name = "Rolling Buckler",    conditions = {}, isReversalMove = true  },
         {value = 0x06, name = "Delta Kick",         conditions = {}, isReversalMove = true  },
         {value = 0x08, name = "Cat Spike",          conditions = {}, isReversalMove = true  },
@@ -1056,6 +1058,18 @@ function seq_pursuit_list(cid)
 	end
 	if #out == 0 then return nil end
 	return out
+end
+
+-- Whether the character has a 623 that comes out outside guard, for the runner's DP wait
+-- (actionSequenceRunner dp_wait). Anakaris and Jedah have none in the registry: their 623 is
+-- the guard cancel alone, and finished outside guard it gives nothing.
+function seq_has_dp(cid)
+	local own = character_command_registry[CID_NAME[cid]]
+	if own == nil then return true end
+	for _, cmd in pairs(own) do
+		if cmd.type == "motion" and cmd.motion == "DPF" then return true end
+	end
+	return false
 end
 
 -- One move by name, for the runner. Names do not collide across the seven

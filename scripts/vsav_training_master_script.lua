@@ -884,14 +884,22 @@ emu.registerbefore(function()
 	do
 		local _st = memory.readbyte(0xFF8805)
 		local _ga = globals.dummy ~= nil and globals.dummy.guard_action or nil
+		local _caught = _st ~= 0 and _st ~= 4
+		                and not (_st == 2 and memory.readbyte(0xFF8806) == 4)
+		-- Whether a take drove the dummy on the frame before (set below).
+		local _drove = globals.rec_counter_drove
+		globals.rec_counter_drove = false
 		if (globals.macroLua.playing == true or globals.macroLua.starting == true)
-		   and _st ~= 0 and _st ~= 4
-		   and not (_st == 2 and memory.readbyte(0xFF8806) == 4)
+		   and _caught
 		   and (_ga == 'recording on reversal' or _ga == 'recording on counter'
 		        or _ga == 'recording on pushblock') then
 			globals.macroLua.stop_all_playback()
 			globals.rec_counter_cut = true
+		elseif _drove and not _caught then
+			-- Guards Before Action counts it once it has gone out (guardCancel.lua).
+			gc_guards.recording_ran(globals.macroLua.playing == true or globals.macroLua.starting == true)
 		end
+		if not _drove then gc_guards.rec_from = memory.readbyte(0xFF8806) end
 	end
 
 	if globals.recordingWizard ~= nil and globals.recordingWizard.is_active() then
@@ -926,6 +934,7 @@ emu.registerbefore(function()
 		merge_macro_keys(globals._input, _keys,
 			inputOrientationModule.rec_flip(globals.macroLua.playback_serial,
 				macro_playback_flipped(), p2_keys_down(_keys)))
+		globals.rec_counter_drove = true
 	else
 		local dummy_neutral_keys = neutralModule.registerBefore(globals._input)
 		autoguardModule.registerBefore(dummy_neutral_keys, player_objects)
